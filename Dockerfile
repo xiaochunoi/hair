@@ -34,8 +34,8 @@ COPY --from=builder /app/prompt ./prompt
 COPY --from=builder /app/templates ./templates
 COPY --from=builder /app/src ./src
 
-RUN mkdir -p /app/data /app/storage
+RUN mkdir -p /app/storage
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma db push && npm run start"]
+CMD ["sh", "-c", "npx prisma migrate deploy && npm run start"]

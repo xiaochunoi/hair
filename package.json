@@ -9,7 +9,10 @@
     "start": "next start",
     "worker": "tsx src/worker/report-worker.ts",
     "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
+    "db:studio": "prisma studio",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

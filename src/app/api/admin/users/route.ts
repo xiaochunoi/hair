@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     const query = searchParams.get("query")?.trim() ?? "";
     const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Number.parseInt(searchParams.get("pageSize") ?? String(DEFAULT_PAGE_SIZE), 10) || DEFAULT_PAGE_SIZE));
-    const where = query ? { email: { contains: query } } : {};
+    const where = query ? { email: { contains: query, mode: "insensitive" as const } } : {};
 
     const [users, total] = await Promise.all([
       prisma.sessionUser.findMany({

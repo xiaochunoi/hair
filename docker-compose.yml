@@ -1,4 +1,23 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hair-design-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hair_design}
+      POSTGRES_USER: ${POSTGRES_USER:-hair}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hair_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   app:
     build:
       context: .
@@ -11,12 +30,14 @@ services:
       - .env
     environment:
       NODE_ENV: production
-      DATABASE_URL: file:/app/data/prod.db
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hair}:${POSTGRES_PASSWORD:-hair_password}@postgres:5432/${POSTGRES_DB:-hair_design}?schema=public
       LOCAL_STORAGE_DIR: /app/storage
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
     volumes:
-      - app-data:/app/data
       - app-storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 30s
@@ -34,17 +55,18 @@ services:
       - .env
     environment:
       NODE_ENV: production
-      DATABASE_URL: file:/app/data/prod.db
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hair}:${POSTGRES_PASSWORD:-hair_password}@postgres:5432/${POSTGRES_DB:-hair_design}?schema=public
       LOCAL_STORAGE_DIR: /app/storage
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
     volumes:
-      - app-data:/app/data
       - app-storage:/app/storage
     depends_on:
+      postgres:
+        condition: service_healthy
       app:
         condition: service_healthy
-    command: ["sh", "-c", "npx prisma db push && npm run worker"]
+    command: ["sh", "-c", "npm run worker"]
 
 volumes:
-  app-data:
+  postgres-data:
   app-storage:
