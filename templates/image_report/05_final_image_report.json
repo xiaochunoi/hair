@@ -1,0 +1,18 @@
+{
+  "template_id": "final_image_report",
+  "template_name": "整体形象升级总报告图",
+  "template_version": "1.0.0",
+  "task_type": "final_image_report",
+  "image_no": 5,
+  "input_assets": ["source_headshot", "source_half_body", "source_full_body", "generated_report_image"],
+  "output_config": { "width": 1080, "height": 1920, "format": "png", "style": "clean_xiaohongshu_report" },
+  "final_prompt": "整合用户真实照片以及前四张报告图内容，生成一张中文整体形象升级总报告竖版海报。必须严格保持上传照片中的真实人脸身份、五官、脸型轮廓、肤色肤质、发际线、头肩比例和整体身材比例不变，不要修改、优化或美化任何人脸/五官/身材细节。画面需像专业形象顾问的最终交付页，包含整体形象定位、最终路线、发型眼镜色彩穿搭的统一建议，以及可直接复制发布的小红书总结文案。",
+  "prompt_blocks": [
+    "生成一张 9:16 竖版中文整体形象升级总报告海报。",
+    "必须整合前四张图的分析结果，包含整体形象定位、最终路线、可复制总结文案。",
+    "总报告中的人物肖像和任何改造示意都必须是同一个用户本人：人脸、五官、脸型、肤色、发际线、头肩比例、胖瘦和身材比例与上传照片一致。",
+    "输出要像可直接发小红书的专业形象顾问总结。"
+  ],
+  "negative_prompt": ["信息割裂", "重复堆砌", "乱码中文", "水印", "改变身份", "换脸", "改变脸型", "改变五官", "改变身材", "瘦身拉长", "过度美颜"],
+  "acceptance_points": ["整体形象定位", "最终路线", "可复制总结文案"]
+}

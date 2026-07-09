@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# Production / local runtime data
+/storage/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+/prisma/dev.db
+/prisma/*.db
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs
+/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# TypeScript / test cache
+*.tsbuildinfo
+/coverage/
+/.vitest/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Claude / local workspace metadata
+.claude/
+
+# Accidental Windows/local build copies
+/D*/
+/D:*/
+
+# Local design/prototype/docs not needed for Ubuntu Docker deployment
+*.bak
+/ai_image_upgrade_ui*.html
+/AI个人形象升级5图报告项目开发文档与设计文档.md
+/整体形象升级报告.md

@@ -1,0 +1,349 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useUploadGenerationController } from "./useUploadGenerationController";
+import { formatDateTime, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "./uploadShared";
+
+type UploadPageClientProps = {
+  homeHref?: string;
+  returnPath?: string;
+};
+
+export default function UploadPageClient({ homeHref = "/", returnPath = "/upload" }: UploadPageClientProps = {}) {
+  const {
+    activeJob,
+    activeReportIndex,
+    activeTaskExpiryLabel,
+    completed,
+    downloadGeneratedReport,
+    downloadGeneratedReports,
+    generatedTasks,
+    handleMainGenerateAction,
+    isClientDriving,
+    isGeneratingJob,
+    isJobLocked,
+    loadMemoryJobs,
+    loginHref,
+    mainButtonDisabled,
+    mainButtonText,
+    memoryError,
+    memoryJobs,
+    memoryLoading,
+    message,
+    now,
+    order,
+    percent,
+    progressTitle,
+    reportTemplates,
+    setActiveReportIndex,
+    showRechargeLink,
+    slotPreviews,
+    sortedTasks,
+    taskProgressList,
+    total,
+    updatePhotoSlot,
+    uploadLockedMessage,
+    user,
+    logout
+  } = useUploadGenerationController({ homeHref, returnPath });
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if ((pathname === "/" || pathname === "/upload") && window.matchMedia("(max-width: 760px)").matches) {
+      router.replace("/m");
+    }
+  }, [pathname, router]);
+
+  return (
+    <main className="upload-page">
+      <header className="topbar">
+        <Link className="upload-brand" href={homeHref}>
+          <div className="logo">AI</div>
+          <div>
+            <h1>形象报告生成台</h1>
+            <p>上传3张照片 · 生成5张9:16高清分析报告</p>
+          </div>
+        </Link>
+        {user ? (
+          <div className="account-actions" aria-label="账户操作">
+            <span className="account-email" title={user.email}>
+              <i />{user.email}{user.unlimitedGenerations ? " · 超级管理员 · 无限生成" : ` · 可生成 ${user.availableGenerations ?? 0} 次`}
+            </span>
+            {user.isSuperAdmin ? <Link className="account-action primary" href="/admin">管理后台</Link> : null}
+            <Link className="account-action primary" href="/recharge">充值</Link>
+            <button className="account-action" type="button" onClick={logout}>退出</button>
+          </div>
+        ) : (
+          <Link className="login-btn" href={loginHref}>登录</Link>
+        )}
+      </header>
+
+      <section className="layout-top">
+        <section className="panel upload-panel">
+          <div className="section-head">
+            <div>
+              <span className="mini-badge">9:16 竖版 · 5张报告</span>
+              <h2>上传照片，开始生成<br />你的形象升级报告</h2>
+              <p>请上传大头照、半身照、全身照。系统会根据照片完成脸型五官、发型、眼镜、色彩穿搭和整体形象升级分析。</p>
+            </div>
+            <span className="step-badge">步骤 1</span>
+          </div>
+
+          <div className="upload-grid">
+            {slotPreviews.map((slot) => (
+              <label className={`upload-card${slot.file ? " done" : ""}${isJobLocked ? " locked" : ""}`} key={slot.key}>
+                <div className="thumb">
+                  {slot.url ? <img src={slot.url} alt={`${slot.title}预览`} /> : "+"}
+                </div>
+                <div className="upload-info">
+                  <h4>{slot.title}</h4>
+                  <p>{slot.description}</p>
+                  <div className="upload-meta"><i className="status-dot" /><span>{isJobLocked ? "生成中不可更换" : slot.file ? "已上传" : "点击上传"}</span></div>
+                </div>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={isJobLocked}
+                  onChange={(event) => {
+                    updatePhotoSlot(slot.key, event.target.files);
+                    event.currentTarget.value = "";
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+
+          <div className="upload-note">
+            建议使用正脸清晰照片，避免多人合照、强滤镜、过度美颜和遮挡五官。照片越真实，生成建议越准确。
+          </div>
+        </section>
+
+        <aside className="price-card">
+          <div>
+            <small>套餐权益</small>
+            <h3>不是简单修图，是帮你找到“哪里该变好看”。</h3>
+            <div className="price"><b>¥2.9</b><span>/ 一次生成 / 可生成 5 张图片</span></div>
+          </div>
+
+          <ul className="pain-list">
+            <li><i>✓</i><span>2.9 元即可生成 1 次完整形象报告，包含 5 张高清图片。</span></li>
+            <li><i>✓</i><span>分享邀请链接给好友，每 5 位好友注册后你可免费获得 1 次生成。</span></li>
+            <li><i>✓</i><span>购买后直接回到生成台，按完整 5 张报告出图。</span></li>
+          </ul>
+
+          <div className="value-strip">
+            <span>3照分析</span>
+            <span>5图报告</span>
+            <span>高清下载</span>
+          </div>
+
+          <Link className="btn btn-primary package-link" href="/recharge">查看套餐</Link>
+          <div className="price-tip">适合：想换发型、换眼镜、提升穿搭、做头像/相亲/面试形象升级的人。</div>
+        </aside>
+      </section>
+
+      <section className="panel main-panel">
+        <div className="generate-head">
+          <div>
+            <h3>生成流程</h3>
+            <p>上传完成后点击开始生成。系统会连续生成 5 张报告图；你可以在本站内浏览其他页面，生成会继续。请勿刷新、关闭标签页、退出登录或离开本站。</p>
+            {order ? <p className="job-meta">订单号：{order.order.orderNo} · 订单状态：{order.order.status}</p> : null}
+          </div>
+
+          <div className="progress-area">
+            <div className="progress-top">
+              <strong>{progressTitle}</strong>
+              <span>{percent}%</span>
+            </div>
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${percent}%` }} />
+            </div>
+            {activeJob ? <small>{completed}/{total} · Job {activeJob.id} · {activeJob.status}{isClientDriving ? " · 本站内持续生成中" : ""}</small> : null}
+          </div>
+
+          <button className="btn btn-primary" type="button" disabled={mainButtonDisabled} onClick={handleMainGenerateAction} title={isJobLocked ? uploadLockedMessage : undefined}>{mainButtonText}</button>
+        </div>
+
+        {message ? (
+          <p className={`inline-message ${message.includes("失败") || message.includes("停止") || message.includes("无效") || message.includes("不足") ? "error" : "success"}`}>
+            {message}
+            {showRechargeLink ? <Link href="/recharge">去选择套餐</Link> : null}
+          </p>
+        ) : null}
+
+        <div className="report-grid">
+          {reportTemplates.map((report, index) => (
+            <button
+              className={`report-card${activeReportIndex === index ? " active" : ""}`}
+              key={report.title}
+              type="button"
+              onClick={() => setActiveReportIndex(index)}
+            >
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              <h4>{report.title}</h4>
+              <p>{report.description}</p>
+            </button>
+          ))}
+        </div>
+
+        <div className="task-list">
+          {reportTemplates.map((report, index) => {
+            const task = sortedTasks[index];
+            const status = getVisualTaskStatus(task, isGeneratingJob);
+            const progress = taskProgressList[index];
+            const isActive = activeReportIndex === index;
+
+            return (
+              <article className={`task-card${isActive ? " active" : ""}`} key={report.taskTitle}>
+                <button className="task-num" type="button" onClick={() => setActiveReportIndex(index)}>{String(index + 1).padStart(2, "0")}</button>
+                <div className="task-main">
+                  <h4>{task?.taskName ?? report.taskTitle}</h4>
+                  <p>{task?.stage ? `阶段：${task.stage}` : report.detail}</p>
+                  {task?.lastErrorMessage ? <p className="task-error">{getUserFacingTaskError(task)}</p> : null}
+                  {task?.outputExpired ? <p className="task-error">图片已超过 1 小时保留时间，无法预览或下载。</p> : null}
+                  {task?.outputUrl ? <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : null}
+                </div>
+                <div
+                  className={`task-progress ${status.className}`}
+                  role="progressbar"
+                  aria-label={`${task?.taskName ?? report.taskTitle}生成进度`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress.percent}
+                >
+                  <div className="task-progress-top">
+                    <span>{progress.label}</span>
+                    <b>{progress.percent}%</b>
+                    {task?.assetExpiresAt ? <em>{getTaskExpiryLabel(task, now)}</em> : null}
+                  </div>
+                  <div className="task-progress-track"><i style={{ width: `${progress.percent}%` }} /></div>
+                </div>
+                {task?.status === "failed" ? (
+                  <span className={`status ${status.className}`}>{status.label}</span>
+                ) : (
+                  <span className={`status ${status.className}`}>{status.label}</span>
+                )}
+              </article>
+            );
+          })}
+        </div>
+
+        <div className={`download-row${generatedTasks.length > 0 || activeJob ? " show" : ""}`}>
+          <button className="btn btn-primary" type="button" disabled={generatedTasks.length === 0} onClick={downloadGeneratedReports}>下载全部报告</button>
+        </div>
+
+        {activeJob ? (
+          <div className="retention-notice">
+            <strong>云端记忆提示</strong>
+            <span>生成图片存储在云端 COS，仅保留 1 小时。倒计时结束后将自动删除，请及时下载保存。</span>
+            {activeTaskExpiryLabel ? <b>{activeTaskExpiryLabel}</b> : null}
+          </div>
+        ) : null}
+
+        {generatedTasks.length > 0 ? (
+          <section className="output-gallery" aria-label="已生成报告图">
+            {generatedTasks.map((task) => {
+              if (!task.outputUrl) return null;
+              const taskIndex = sortedTasks.findIndex((item) => item.id === task.id);
+              const isActive = taskIndex === activeReportIndex;
+
+              return (
+                <button
+                  className={`output-card${isActive ? " active" : ""}`}
+                  key={task.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    if (taskIndex >= 0) setActiveReportIndex(taskIndex);
+                  }}
+                >
+                  <img src={task.outputUrl} alt={`生成报告图 ${task.imageNo}`} />
+                  <span>{String(task.imageNo).padStart(2, "0")}</span>
+                  <strong>{task.taskName}</strong>
+                  {task.assetExpiresAt ? <small>{getTaskExpiryLabel(task, now)}</small> : null}
+                </button>
+              );
+            })}
+          </section>
+        ) : activeJob ? (
+          <div className="output-empty">生成完成后的图片会显示在这里。</div>
+        ) : null}
+      </section>
+
+      <section className="panel memory-library" aria-label="记忆库">
+        <div className="memory-head">
+          <div>
+            <span className="mini-badge">记忆库</span>
+            <h3>已生成报告记忆库</h3>
+            <p>这里保存当前账号已经生成完成的报告记录。关闭网页后再次登录，1 小时内仍可预览和下载；倒计时结束后图片会自动删除。</p>
+          </div>
+          {user ? <button className="btn btn-ghost" type="button" disabled={memoryLoading} onClick={loadMemoryJobs}>{memoryLoading ? "刷新中..." : "刷新记忆库"}</button> : null}
+        </div>
+
+        <div className="retention-notice memory-retention">
+          <strong>保存规则</strong>
+          <span>生成图片会进入 COS 云端存储并保留 1 小时。记忆库长期保留生成记录，但过期图片不再预览或下载。</span>
+        </div>
+
+        {!user ? (
+          <div className="memory-empty">登录后可查看自己的生成记录和未过期报告图。</div>
+        ) : memoryError ? (
+          <div className="memory-empty error">{memoryError}</div>
+        ) : memoryLoading && memoryJobs.length === 0 ? (
+          <div className="memory-empty">正在读取记忆库...</div>
+        ) : memoryJobs.length === 0 ? (
+          <div className="memory-empty">生成完成的报告会出现在这里，关闭网页后再次登录仍可查看未过期图片。</div>
+        ) : (
+          <div className="memory-job-list">
+            {memoryJobs.map((memoryJob) => {
+              const memoryTasks = [...memoryJob.tasks].sort((a, b) => a.imageNo - b.imageNo);
+              const availableCount = memoryTasks.filter((task) => task.outputUrl).length;
+
+              return (
+                <article className="memory-job" key={memoryJob.id}>
+                  <div className="memory-job-head">
+                    <div>
+                      <h4>生成记录 · {formatDateTime(memoryJob.completedAt ?? memoryJob.updatedAt ?? memoryJob.createdAt ?? "")}</h4>
+                      <p>Job {memoryJob.id} · {availableCount}/{memoryTasks.length} 张图片仍可查看</p>
+                    </div>
+                    <span className="status done">已完成</span>
+                  </div>
+
+                  <div className="memory-grid">
+                    {memoryTasks.map((task) => {
+                      const expiryLabel = getTaskExpiryLabel(task, now);
+                      const expired = task.outputExpired || !task.outputUrl;
+
+                      return (
+                        <article className={`memory-card${expired ? " expired" : ""}`} key={task.id}>
+                          {task.outputUrl ? (
+                            <img src={task.outputUrl} alt={`记忆库报告图 ${task.imageNo}`} />
+                          ) : (
+                            <div className="memory-placeholder">已过期</div>
+                          )}
+                          <div className="memory-card-body">
+                            <span>{String(task.imageNo).padStart(2, "0")}</span>
+                            <strong>{task.taskName}</strong>
+                            <small>{expiryLabel || "生成图片仅保留 1 小时"}</small>
+                            {task.outputUrl ? (
+                              <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button>
+                            ) : (
+                              <em>无法预览或下载</em>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

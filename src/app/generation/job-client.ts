@@ -1,0 +1,59 @@
+import type { CreatedOrder, JobDetail, RunJobResponse } from "./types";
+
+export async function createGenerationOrder(files: File[]) {
+  const form = new FormData();
+  files.forEach((file) => form.append("photos", file));
+
+  const response = await fetch("/api/orders", { method: "POST", body: form });
+  const data: CreatedOrder & { message?: string; code?: string } = await response.json();
+  if (!response.ok) {
+    const error = new GenerationClientError(data.message ?? "创建生成任务失败", response.status, data.code);
+    throw error;
+  }
+  return data;
+}
+
+export async function fetchJob(jobId: string) {
+  const response = await fetch(`/api/jobs/${jobId}`);
+  const data: JobDetail & { message?: string } = await response.json();
+  if (!response.ok) throw new Error(data.message ?? "刷新任务失败");
+  return data;
+}
+
+export async function runJobOnce(jobId: string, signal?: AbortSignal) {
+  const response = await fetch("/api/jobs/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jobId, limit: 1 }),
+    signal
+  });
+  const data: RunJobResponse & { message?: string } = await response.json();
+  if (!response.ok) throw new Error(data.message ?? "生成任务执行失败");
+  return data;
+}
+
+export async function invalidateJob(jobId: string) {
+  await fetch(`/api/jobs/${jobId}/invalidate`, { method: "POST" }).catch(() => undefined);
+}
+
+export function invalidateJobOnPageExit(jobId: string) {
+  const url = `/api/jobs/${jobId}/invalidate`;
+  if (navigator.sendBeacon) {
+    const sent = navigator.sendBeacon(url, new Blob([], { type: "application/json" }));
+    if (sent) return true;
+  }
+  void fetch(url, { method: "POST", keepalive: true }).catch(() => undefined);
+  return false;
+}
+
+export class GenerationClientError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "GenerationClientError";
+    this.status = status;
+    this.code = code;
+  }
+}

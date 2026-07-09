@@ -1,0 +1,446 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum AssetKind {
+  source_headshot
+  source_half_body
+  source_full_body
+  generated_report_image
+}
+
+enum AssetStatus {
+  uploading
+  uploaded
+  validated
+  rejected
+  generated
+}
+
+enum OrderStatus {
+  draft
+  pending_payment
+  paid
+  completed
+  refunded
+  cancelled
+  expired
+}
+
+enum PaymentStatus {
+  created
+  paid
+  failed
+  closed
+  refunded
+}
+
+enum RechargeOrderStatus {
+  created
+  paid
+  cancelled
+  expired
+  refunded
+}
+
+enum CreditLedgerType {
+  recharge_grant
+  generation_reserve
+  generation_capture
+  generation_refund
+  recharge_refund
+  admin_adjustment
+  referral_reward
+}
+
+enum JobStatus {
+  pending
+  processing
+  partial_failed
+  success
+  completed
+  closed
+}
+
+enum TaskStatus {
+  pending
+  processing
+  success
+  failed
+  retrying
+  blocked
+  skipped
+}
+
+enum TaskStage {
+  not_started
+  template_loaded
+  template_load_failed
+  template_validate_failed
+  prompt_render_failed
+  model_request_failed
+  image_generate_failed
+  image_save_failed
+  dependency_blocked
+  completed
+}
+
+enum TaskEventType {
+  created
+  dependency_blocked
+  dependency_ready
+  started
+  template_loaded
+  prompt_rendered
+  provider_succeeded
+  provider_failed
+  retry_scheduled
+  failed
+  succeeded
+  skipped
+}
+
+enum UserRole {
+  user
+  super_admin
+}
+
+enum EmailVerificationPurpose {
+  register
+  password_reset
+}
+
+model SessionUser {
+  id                   String    @id @default(cuid())
+  email                String?   @unique
+  passwordHash         String?
+  emailVerifiedAt      DateTime?
+  displayName          String?
+  role                 UserRole  @default(user)
+  unlimitedGenerations Boolean   @default(false)
+  referralCode         String?   @unique
+  referredByUserId     String?
+  referredByUser       SessionUser?  @relation("UserReferrals", fields: [referredByUserId], references: [id])
+  referredUsers        SessionUser[] @relation("UserReferrals")
+  lastLoginAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  assets                Asset[]
+  orders                Order[]
+  jobs                  GenerateJob[]
+  sessions              AuthSession[]
+  creditAccount         UserCreditAccount?
+  rechargeOrders        RechargeOrder[]
+  creditLedger          CreditLedger[]
+  referralRewardsSent   ReferralReward[] @relation("ReferralInviter")
+  referralRewardsEarned ReferralReward[] @relation("ReferralInvitee")
+
+  @@index([referredByUserId])
+}
+
+model AuthSession {
+  id         String      @id @default(cuid())
+  userId     String
+  user       SessionUser @relation(fields: [userId], references: [id])
+  tokenHash  String      @unique
+  expiresAt  DateTime
+  lastSeenAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model EmailVerificationCode {
+  id           String                   @id @default(cuid())
+  email        String
+  purpose      EmailVerificationPurpose @default(register)
+  codeHash     String
+  passwordHash String?
+  referralCode String?
+  attempts     Int                      @default(0)
+  expiresAt    DateTime
+  lastSentAt   DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  @@unique([email, purpose])
+  @@index([expiresAt])
+}
+
+model UserCreditAccount {
+  id               String      @id @default(cuid())
+  userId           String      @unique
+  user             SessionUser @relation(fields: [userId], references: [id])
+  availableCredits Int         @default(0)
+  reservedCredits  Int         @default(0)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  ledger CreditLedger[]
+}
+
+model RechargeOrder {
+  id              String              @id @default(cuid())
+  userId          String
+  user            SessionUser         @relation(fields: [userId], references: [id])
+  packageId       String
+  packageName     String
+  amountFen       Int
+  currency        String              @default("CNY")
+  generationCount Int
+  imageCount      Int
+  creditsGranted  Int
+  status          RechargeOrderStatus @default(created)
+  provider        String              @default("mock")
+  providerTradeNo String?             @unique
+  rawRequestJson  Json?
+  rawCallbackJson Json?
+  paidAt          DateTime?
+  expiresAt       DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  ledger         CreditLedger[]
+  referralReward ReferralReward?
+
+  @@index([userId])
+  @@index([status])
+}
+
+model ReferralReward {
+  id                   String         @id @default(cuid())
+  inviterUserId        String
+  inviterUser          SessionUser    @relation("ReferralInviter", fields: [inviterUserId], references: [id])
+  inviteeUserId        String
+  inviteeUser          SessionUser    @relation("ReferralInvitee", fields: [inviteeUserId], references: [id])
+  rechargeOrderId      String?        @unique
+  rechargeOrder        RechargeOrder? @relation(fields: [rechargeOrderId], references: [id])
+  milestoneIndex       Int?
+  milestoneInviteCount Int?
+  creditsGranted       Int
+  generationCount      Int
+  createdAt            DateTime       @default(now())
+
+  @@unique([inviterUserId, milestoneIndex])
+  @@index([inviterUserId])
+  @@index([inviteeUserId])
+  @@index([inviterUserId, inviteeUserId])
+}
+
+model CreditLedger {
+  id              String            @id @default(cuid())
+  userId          String
+  user            SessionUser       @relation(fields: [userId], references: [id])
+  accountId       String
+  account         UserCreditAccount @relation(fields: [accountId], references: [id])
+  type            CreditLedgerType
+  availableDelta  Int               @default(0)
+  reservedDelta   Int               @default(0)
+  availableAfter  Int
+  reservedAfter   Int
+  rechargeOrderId String?
+  rechargeOrder   RechargeOrder?    @relation(fields: [rechargeOrderId], references: [id])
+  orderId         String?
+  order           Order?            @relation(fields: [orderId], references: [id])
+  taskId          String?
+  task            GenerateTaskItem?  @relation(fields: [taskId], references: [id])
+  idempotencyKey  String            @unique
+  metadataJson    Json?
+  createdAt       DateTime          @default(now())
+
+  @@index([userId])
+  @@index([orderId])
+  @@index([taskId])
+  @@index([rechargeOrderId])
+}
+
+model Asset {
+  id              String       @id @default(cuid())
+  ownerUserId     String?
+  ownerUser       SessionUser? @relation(fields: [ownerUserId], references: [id])
+  kind            AssetKind
+  status          AssetStatus  @default(uploading)
+  storageProvider String       @default("local")
+  objectKey       String
+  originalName    String?
+  mimeType        String
+  sizeBytes       Int
+  width           Int?
+  height          Int?
+  sha256          String?
+  metadataJson    Json?
+  expiresAt       DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  headshotOrders    Order[]              @relation("OrderHeadshot")
+  halfBodyOrders    Order[]              @relation("OrderHalfBody")
+  fullBodyOrders    Order[]              @relation("OrderFullBody")
+  taskOutputs       GenerateTaskItem[]   @relation("TaskOutputAsset")
+  generationOutputs GenerationOutput[]
+
+  @@index([expiresAt])
+}
+
+model Order {
+  id                String       @id @default(cuid())
+  userId            String?
+  user              SessionUser? @relation(fields: [userId], references: [id])
+  orderNo           String       @unique
+  amountFen         Int          @default(0)
+  currency          String       @default("CNY")
+  status            OrderStatus  @default(paid)
+  headshotAssetId   String?
+  headshotAsset     Asset?       @relation("OrderHeadshot", fields: [headshotAssetId], references: [id])
+  halfBodyAssetId   String?
+  halfBodyAsset     Asset?       @relation("OrderHalfBody", fields: [halfBodyAssetId], references: [id])
+  fullBodyAssetId   String?
+  fullBodyAsset     Asset?       @relation("OrderFullBody", fields: [fullBodyAssetId], references: [id])
+  sourceAssetsJson  Json?
+  paidAt            DateTime?
+  completedAt       DateTime?
+  expiresAt         DateTime?
+  creditReserved    Int          @default(0)
+  creditCaptured    Int          @default(0)
+  creditRefunded    Int          @default(0)
+  creditFinalizedAt DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  payments     Payment[]
+  jobs         GenerateJob[]
+  creditLedger CreditLedger[]
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String
+  order             Order         @relation(fields: [orderId], references: [id])
+  provider          String        @default("mock")
+  providerTradeNo   String?       @unique
+  status            PaymentStatus @default(created)
+  amountFen         Int
+  rawRequestJson    Json?
+  rawCallbackJson   Json?
+  signatureVerified Boolean       @default(true)
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([orderId])
+}
+
+model GenerateJob {
+  id                   String       @id @default(cuid())
+  orderId              String       @unique
+  order                Order        @relation(fields: [orderId], references: [id])
+  userId               String?
+  user                 SessionUser? @relation(fields: [userId], references: [id])
+  status               JobStatus    @default(pending)
+  totalTasks           Int          @default(5)
+  completedTasks       Int          @default(0)
+  failedTasks          Int          @default(0)
+  retryableFailedTasks Int          @default(0)
+  styleProfileJson     Json?
+  startedAt            DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  tasks   GenerateTaskItem[]
+  outputs GenerationOutput[]
+  events  TaskEvent[]
+}
+
+model GenerateTaskItem {
+  id                 String     @id @default(cuid())
+  jobId              String
+  job                GenerateJob @relation(fields: [jobId], references: [id])
+  orderId            String
+  imageNo            Int
+  taskType           String
+  taskName           String
+  templateId         String
+  templateVersion    String
+  status             TaskStatus @default(pending)
+  stage              TaskStage  @default(not_started)
+  dependencyJson     Json?
+  inputJson          Json?
+  renderedPromptJson Json?
+  attemptCount       Int        @default(0)
+  maxAttempts        Int        @default(3)
+  nextRunAt          DateTime?
+  lockedBy           String?
+  lockedAt           DateTime?
+  lockExpiresAt      DateTime?
+  outputAssetId      String?
+  outputAsset        Asset?     @relation("TaskOutputAsset", fields: [outputAssetId], references: [id])
+  lastErrorCode      String?
+  lastErrorMessage   String?
+  lastErrorAt        DateTime?
+  creditCost         Int        @default(4)
+  creditCapturedAt   DateTime?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  outputs      GenerationOutput[]
+  retries      GenerationRetryLog[]
+  events       TaskEvent[]
+  creditLedger CreditLedger[]
+
+  @@unique([jobId, imageNo])
+  @@index([status, nextRunAt])
+  @@index([status, nextRunAt, lockExpiresAt])
+}
+
+model GenerationOutput {
+  id        String           @id @default(cuid())
+  jobId     String
+  job       GenerateJob      @relation(fields: [jobId], references: [id])
+  taskId    String
+  task      GenerateTaskItem @relation(fields: [taskId], references: [id])
+  assetId   String
+  asset     Asset            @relation(fields: [assetId], references: [id])
+  imageNo   Int
+  createdAt DateTime         @default(now())
+
+  @@unique([jobId, imageNo])
+  @@unique([taskId])
+}
+
+model GenerationRetryLog {
+  id            String           @id @default(cuid())
+  taskId        String
+  task          GenerateTaskItem @relation(fields: [taskId], references: [id])
+  fromStatus    String
+  toStatus      String
+  attemptNo     Int
+  reasonCode    String?
+  reasonMessage String?
+  createdAt     DateTime         @default(now())
+}
+
+model TaskEvent {
+  id          String            @id @default(cuid())
+  jobId       String
+  job         GenerateJob       @relation(fields: [jobId], references: [id])
+  taskId      String?
+  task        GenerateTaskItem? @relation(fields: [taskId], references: [id])
+  type        TaskEventType
+  payloadJson Json?
+  createdAt   DateTime          @default(now())
+
+  @@index([jobId])
+  @@index([taskId])
+}

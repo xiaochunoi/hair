@@ -1,0 +1,18 @@
+{
+  "template_id": "color_makeup_outfit",
+  "template_name": "色彩妆容穿搭分析图",
+  "template_version": "1.0.0",
+  "task_type": "color_makeup_outfit",
+  "image_no": 4,
+  "input_assets": ["source_headshot", "source_half_body", "source_full_body", "generated_report_image"],
+  "output_config": { "width": 1080, "height": 1920, "format": "png", "style": "clean_xiaohongshu_report" },
+  "final_prompt": "结合用户真实照片与第 1 张面部基础分析结果，生成一张中文色彩、妆容与穿搭分析竖版报告图。必须严格保持上传照片中的真实人脸、五官、脸型、肤色肤质、头肩比例、身高视觉和身材比例不变，只能变化妆容色彩、服装搭配和造型建议，不要修改任何人脸/五官/身材。画面需包含四季色彩方向、适合色系、妆容/面部修饰和日常穿搭建议，建议要具体、可执行、适合用户真实肤色与气质。",
+  "prompt_blocks": [
+    "生成一张 9:16 竖版中文色彩妆容穿搭分析海报。",
+    "必须包含四季色彩方向、适合色系、妆容/面部修饰、穿搭建议。",
+    "妆容和穿搭示意必须使用同一个用户本人：人脸、五官、脸型、肤色、头肩比例、身高视觉、胖瘦和身材比例与上传照片一致，只允许妆容色彩、服装款式、配色和搭配方案变化。",
+    "建议需可执行，避免空泛描述。"
+  ],
+  "negative_prompt": ["颜色过饱和", "妆容过浓", "穿搭不日常", "换脸", "改变脸型", "改变五官", "改变身材", "瘦身拉长", "过度美颜", "乱码中文", "水印"],
+  "acceptance_points": ["四季色彩", "适合色系", "妆容修饰", "穿搭建议"]
+}
