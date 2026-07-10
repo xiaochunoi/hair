@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Asset, Order } from "@prisma/client";
 import type { ReportTemplate } from "../templates/report-template";
-import { buildMockPng, buildRenderedPrompt, readSourceAssetIds } from "./prompt";
+import { buildMockPng, buildRenderedPrompt, readSourceAssetIds, selectSourceAssetIdsForTask } from "./prompt";
 
 const template: ReportTemplate = {
   template_id: "face_body_prompt",
@@ -32,6 +32,22 @@ const sourceAsset = {
   updatedAt: new Date("2026-01-01T00:00:00.000Z")
 } as Asset;
 
+const fullBodyAsset = {
+  ...sourceAsset,
+  id: "asset-full-body",
+  kind: "source_full_body",
+  objectKey: "source/asset-full-body.png",
+  originalName: "full-body.png"
+} as Asset;
+
+const halfBodyAsset = {
+  ...sourceAsset,
+  id: "asset-half-body",
+  kind: "source_half_body",
+  objectKey: "source/asset-half-body.png",
+  originalName: "half-body.png"
+} as Asset;
+
 const order = {
   id: "order-id",
   userId: null,
@@ -59,6 +75,40 @@ describe("prompt generation", () => {
     expect(readSourceAssetIds(order.sourceAssetsJson)).toEqual(["asset-headshot"]);
   });
 
+  it("selects task-specific reference assets when three photos are available", () => {
+    const threePhotoOrder = {
+      ...order,
+      headshotAssetId: sourceAsset.id,
+      halfBodyAssetId: halfBodyAsset.id,
+      fullBodyAssetId: fullBodyAsset.id,
+      sourceAssetsJson: [
+        { assetId: sourceAsset.id, originalIndex: 0, inferredRole: "headshot", confidence: 0.9, reason: "test" },
+        { assetId: halfBodyAsset.id, originalIndex: 1, inferredRole: "half_body", confidence: 0.9, reason: "test" },
+        { assetId: fullBodyAsset.id, originalIndex: 2, inferredRole: "full_body", confidence: 0.9, reason: "test" }
+      ]
+    } as Order;
+
+    expect(selectSourceAssetIdsForTask("face_base_analysis", threePhotoOrder)).toEqual([sourceAsset.id, fullBodyAsset.id]);
+    expect(selectSourceAssetIdsForTask("hairstyle_recommendation", threePhotoOrder)).toEqual([sourceAsset.id, halfBodyAsset.id]);
+    expect(selectSourceAssetIdsForTask("glasses_analysis", threePhotoOrder)).toEqual([sourceAsset.id]);
+    expect(selectSourceAssetIdsForTask("color_makeup_outfit", threePhotoOrder)).toEqual([sourceAsset.id, halfBodyAsset.id]);
+    expect(selectSourceAssetIdsForTask("final_image_report", threePhotoOrder)).toEqual([fullBodyAsset.id, halfBodyAsset.id]);
+  });
+
+  it("keeps all uploaded reference assets when one or two photos are available", () => {
+    const twoPhotoOrder = {
+      ...order,
+      headshotAssetId: sourceAsset.id,
+      halfBodyAssetId: halfBodyAsset.id,
+      sourceAssetsJson: [
+        { assetId: sourceAsset.id, originalIndex: 0, inferredRole: "headshot", confidence: 0.9, reason: "test" },
+        { assetId: halfBodyAsset.id, originalIndex: 1, inferredRole: "half_body", confidence: 0.9, reason: "test" }
+      ]
+    } as Order;
+
+    expect(selectSourceAssetIdsForTask("glasses_analysis", order)).toEqual([sourceAsset.id]);
+    expect(selectSourceAssetIdsForTask("glasses_analysis", twoPhotoOrder)).toEqual([sourceAsset.id, halfBodyAsset.id]);
+  });
   it("uses the loaded txt prompt as the rendered user prompt", () => {
     const rendered = buildRenderedPrompt(template, order, [sourceAsset], [{ imageNo: 1, assetId: "prior-asset", objectKey: "generated/01.png" }]);
 

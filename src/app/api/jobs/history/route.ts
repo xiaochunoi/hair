@@ -1,25 +1,39 @@
 import { JobStatus } from "@prisma/client";
 import { isAuthRequiredError, requireCurrentUser } from "@/lib/auth/current-user";
 import { prisma } from "@/lib/db/prisma";
-import { finalizeExpiredGenerationTasks } from "@/lib/generation/task-runner";
 import { jsonError } from "@/lib/http";
+import { finalizeExpiredGenerationTasks } from "@/lib/generation/task-runner";
+import { cleanupExpiredGeneratedAssets } from "@/lib/services/asset-cleanup-service";
 import { serializeJob } from "@/lib/services/job-serializer";
+import { liveGeneratedAssetWhere } from "@/lib/services/generated-asset-retention";
 
 export async function GET() {
   try {
     const user = await requireCurrentUser();
     await finalizeExpiredGenerationTasks({ userId: user.id });
+    await cleanupExpiredGeneratedAssets(Number(process.env.ASSET_CLEANUP_HISTORY_BATCH_SIZE ?? 10)).catch((error) => {
+      console.error("[jobs-history] expired generated asset cleanup failed", error);
+    });
 
+    const liveAssetWhere = liveGeneratedAssetWhere();
     const jobs = await prisma.generateJob.findMany({
       where: {
         userId: user.id,
-        status: JobStatus.completed,
-        outputs: { some: {} }
+        status: { in: [JobStatus.processing, JobStatus.partial_failed, JobStatus.completed, JobStatus.success] },
+        outputs: { some: { asset: liveAssetWhere } }
       },
       include: {
         order: true,
-        tasks: { include: { outputAsset: true }, orderBy: { imageNo: "asc" } },
-        outputs: { include: { asset: true }, orderBy: { imageNo: "asc" } }
+        tasks: {
+          where: { outputAsset: { is: liveAssetWhere } },
+          include: { outputAsset: true },
+          orderBy: { imageNo: "asc" }
+        },
+        outputs: {
+          where: { asset: liveAssetWhere },
+          include: { asset: true },
+          orderBy: { imageNo: "asc" }
+        }
       },
       orderBy: [{ completedAt: "desc" }, { updatedAt: "desc" }],
       take: 50

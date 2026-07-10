@@ -10,6 +10,9 @@ export async function POST(request: NextRequest) {
     const user = await requireCurrentUser();
     const body = await request.json().catch(() => ({}));
     const jobId = typeof body.jobId === "string" && body.jobId.trim() ? body.jobId.trim() : null;
+    const webConcurrentTasks = Number(process.env.WEB_GENERATION_CONCURRENT_TASKS ?? process.env.WORKER_CONCURRENCY ?? 5);
+    const effectiveLimit = readPositiveInt(body.limit, webConcurrentTasks, 5);
+    const effectiveConcurrency = readPositiveInt(body.concurrency, webConcurrentTasks, effectiveLimit);
     if (!jobId) return jsonError("缺少生成任务 ID", 400, "JOB_ID_REQUIRED");
 
     const currentJob = await prisma.generateJob.findFirst({
@@ -29,10 +32,10 @@ export async function POST(request: NextRequest) {
       return Response.json({ processed: 0, job, run: buildRunMeta(jobId, "in_progress", job.runState) });
     }
 
-    const processed = await runDueTasks(1, user.id, 1, jobId);
+    const processed = await runDueTasks(effectiveLimit, user.id, effectiveConcurrency, jobId);
     const job = await loadSerializedJob(jobId, user.id);
     const status = job.runState.isTerminal ? "completed" : processed > 0 ? "processed" : "no_runnable_task";
-    return Response.json({ processed, job, run: buildRunMeta(jobId, status, job.runState) });
+    return Response.json({ processed, job, run: buildRunMeta(jobId, status, job.runState, effectiveLimit, effectiveConcurrency) });
   } catch (error) {
     if (isAuthRequiredError(error)) return jsonError(error.message, 401, "AUTH_REQUIRED");
     const message = error instanceof Error ? error.message : "执行生成任务失败";
@@ -55,12 +58,15 @@ async function loadSerializedJob(jobId: string, userId: string) {
 function buildRunMeta(
   jobId: string,
   status: "processed" | "completed" | "in_progress" | "no_runnable_task",
-  runState: ReturnType<typeof getJobRunState>
+  runState: ReturnType<typeof getJobRunState>,
+  effectiveLimit = 1,
+  effectiveConcurrency = 1
 ) {
   return {
     jobId,
     status,
-    effectiveLimit: 1,
+    effectiveLimit,
+    effectiveConcurrency,
     generatedCount: runState.generatedCount,
     totalCount: runState.totalCount,
     remainingCount: runState.remainingCount,
@@ -68,4 +74,10 @@ function buildRunMeta(
     canContinue: runState.canContinue,
     nextRunAt: runState.nextRunAt
   };
+}
+
+function readPositiveInt(value: unknown, fallback: number, max: number) {
+  const parsed = typeof value === "number" ? value : typeof value === "string" ? Number.parseInt(value, 10) : fallback;
+  if (!Number.isFinite(parsed)) return Math.max(1, Math.min(max, fallback));
+  return Math.max(1, Math.min(max, Math.floor(parsed)));
 }

@@ -318,7 +318,8 @@
   text-decoration: none;
 }
 
-.textButton:disabled {
+.textButton:disabled,
+.taskFoot button:disabled {
   opacity: .45;
 }
 
@@ -331,11 +332,17 @@
 .progressTop,
 .taskProgressTop,
 .taskFoot,
+.taskActions,
 .memoryHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.taskActions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
 .progressTop strong {

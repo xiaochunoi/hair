@@ -19,14 +19,62 @@ export type RenderedPrompt = {
   user: string;
 };
 
+type SourceAssetRole = "headshot" | "half_body" | "full_body";
+
+type SourceAssetSelectionOrder = Pick<Order, "sourceAssetsJson" | "headshotAssetId" | "halfBodyAssetId" | "fullBodyAssetId">;
+
+const taskSourceAssetRoleSlots: Record<string, SourceAssetRole[][]> = {
+  face_base_analysis: [["headshot"], ["full_body", "half_body"]],
+  hairstyle_recommendation: [["headshot"], ["half_body"]],
+  glasses_analysis: [["headshot"]],
+  color_makeup_outfit: [["headshot"], ["half_body"]],
+  final_image_report: [["full_body", "half_body"], ["half_body"]]
+};
+
+const fallbackRoleByUploadIndex: SourceAssetRole[] = ["headshot", "half_body", "full_body"];
+
 export function readSourceAssetIds(value: unknown) {
+  return readClassifiedSourceAssets(value).map((item) => item.assetId);
+}
+
+export function selectSourceAssetIdsForTask(taskType: string, order: SourceAssetSelectionOrder) {
+  const allAssetIds = readSourceAssetIds(order.sourceAssetsJson);
+  if (allAssetIds.length <= 2) return allAssetIds;
+
+  const selected: string[] = [];
+  const slots = taskSourceAssetRoleSlots[taskType] ?? [["headshot"], ["half_body"], ["full_body"]];
+  for (const roleCandidates of slots) {
+    const assetId = roleCandidates.map((role) => findAssetIdByRole(role, order, allAssetIds)).find((id): id is string => Boolean(id));
+    if (assetId && !selected.includes(assetId)) selected.push(assetId);
+  }
+
+  return selected.length > 0 ? selected : allAssetIds;
+}
+
+function readClassifiedSourceAssets(value: unknown) {
   if (!Array.isArray(value)) return [];
   return value
-    .map((item) => {
-      if (item && typeof item === "object" && "assetId" in item && typeof item.assetId === "string") return item.assetId;
-      return null;
+    .map((item, index) => {
+      if (!item || typeof item !== "object" || !("assetId" in item) || typeof item.assetId !== "string") return null;
+      const inferredRole = "inferredRole" in item && typeof item.inferredRole === "string" ? item.inferredRole : null;
+      const role = inferredRole === "headshot" || inferredRole === "half_body" || inferredRole === "full_body" ? inferredRole : fallbackRoleByUploadIndex[index] ?? null;
+      return { assetId: item.assetId, role };
     })
-    .filter((assetId): assetId is string => Boolean(assetId));
+    .filter((item): item is { assetId: string; role: SourceAssetRole | null } => Boolean(item));
+}
+
+function findAssetIdByRole(role: SourceAssetRole, order: SourceAssetSelectionOrder, allAssetIds: string[]) {
+  const primaryAssetId = getPrimaryAssetIdByRole(role, order);
+  if (primaryAssetId && allAssetIds.includes(primaryAssetId)) return primaryAssetId;
+
+  const classified = readClassifiedSourceAssets(order.sourceAssetsJson);
+  return classified.find((item) => item.role === role)?.assetId ?? null;
+}
+
+function getPrimaryAssetIdByRole(role: SourceAssetRole, order: SourceAssetSelectionOrder) {
+  if (role === "headshot") return order.headshotAssetId;
+  if (role === "half_body") return order.halfBodyAssetId;
+  return order.fullBodyAssetId;
 }
 
 export function buildRenderedPrompt(template: ReportTemplate, _order: OrderWithOptionalAssets, _sourceAssets: Asset[], _priorOutputs: PriorOutput[]): RenderedPrompt {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useUploadGenerationController } from "./useUploadGenerationController";
-import { formatDateTime, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "./uploadShared";
+import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getVisualTaskStatus } from "./uploadShared";
 
 type UploadPageClientProps = {
   homeHref?: string;
@@ -21,6 +21,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
     downloadGeneratedReports,
     generatedTasks,
     handleMainGenerateAction,
+    handleRetryTask,
     isClientDriving,
     isGeneratingJob,
     isJobLocked,
@@ -37,12 +38,14 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
     percent,
     progressTitle,
     reportTemplates,
+    retryingTaskId,
     setActiveReportIndex,
     showRechargeLink,
     slotPreviews,
     sortedTasks,
     taskProgressList,
     total,
+    canRetryTask,
     updatePhotoSlot,
     uploadLockedMessage,
     user,
@@ -50,6 +53,12 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
   } = useUploadGenerationController({ homeHref, returnPath });
   const pathname = usePathname();
   const router = useRouter();
+  const visibleMemoryJobs = memoryJobs
+    .map((memoryJob) => ({
+      ...memoryJob,
+      tasks: memoryJob.tasks.filter((task) => task.outputUrl && !task.outputExpired)
+    }))
+    .filter((memoryJob) => memoryJob.tasks.length > 0);
 
   useEffect(() => {
     if ((pathname === "/" || pathname === "/upload") && window.matchMedia("(max-width: 760px)").matches) {
@@ -149,7 +158,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
         <div className="generate-head">
           <div>
             <h3>生成流程</h3>
-            <p>上传完成后点击开始生成。系统会连续生成 5 张报告图；你可以在本站内浏览其他页面，生成会继续。请勿刷新、关闭标签页、退出登录或离开本站。</p>
+            <p>上传完成后点击开始生成。系统会连续生成 5 张报告图；生成过程中请勿刷新、关闭页面、退出登录或离开本站。</p>
             {order ? <p className="job-meta">订单号：{order.order.orderNo} · 订单状态：{order.order.status}</p> : null}
           </div>
 
@@ -201,25 +210,35 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                 <button className="task-num" type="button" onClick={() => setActiveReportIndex(index)}>{String(index + 1).padStart(2, "0")}</button>
                 <div className="task-main">
                   <h4>{task?.taskName ?? report.taskTitle}</h4>
-                  <p>{task?.stage ? `阶段：${task.stage}` : report.detail}</p>
-                  {task?.lastErrorMessage ? <p className="task-error">{getUserFacingTaskError(task)}</p> : null}
+                  {task?.stage && task.status !== "failed" ? <p>{`阶段：${task.stage}`}</p> : null}
+                  {!task && report.detail ? <p>{report.detail}</p> : null}
                   {task?.outputExpired ? <p className="task-error">图片已超过 1 小时保留时间，无法预览或下载。</p> : null}
                   {task?.outputUrl ? <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : null}
+                  {task && canRetryTask(task) ? (
+                    <button
+                      className="retry-link"
+                      type="button"
+                      disabled={isClientDriving || retryingTaskId === task.id}
+                      onClick={() => handleRetryTask(task)}
+                    >
+                      {retryingTaskId === task.id ? "提交中..." : "重试"}
+                    </button>
+                  ) : null}
                 </div>
                 <div
-                  className={`task-progress ${status.className}`}
-                  role="progressbar"
-                  aria-label={`${task?.taskName ?? report.taskTitle}生成进度`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={progress.percent}
+                  className={`task-progress ${status.className}${progress.showProgress ? "" : " no-progress"}`}
+                  role={progress.showProgress ? "progressbar" : undefined}
+                  aria-label={progress.showProgress ? `${task?.taskName ?? report.taskTitle}生成进度` : undefined}
+                  aria-valuemin={progress.showProgress ? 0 : undefined}
+                  aria-valuemax={progress.showProgress ? 100 : undefined}
+                  aria-valuenow={progress.showProgress ? progress.percent : undefined}
                 >
                   <div className="task-progress-top">
                     <span>{progress.label}</span>
-                    <b>{progress.percent}%</b>
+                    {progress.showProgress ? <b>{progress.percent}%</b> : null}
                     {task?.assetExpiresAt ? <em>{getTaskExpiryLabel(task, now)}</em> : null}
                   </div>
-                  <div className="task-progress-track"><i style={{ width: `${progress.percent}%` }} /></div>
+                  {progress.showProgress ? <div className="task-progress-track"><i style={{ width: `${progress.percent}%` }} /></div> : null}
                 </div>
                 {task?.status === "failed" ? (
                   <span className={`status ${status.className}`}>{status.label}</span>
@@ -277,30 +296,31 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
         <div className="memory-head">
           <div>
             <span className="mini-badge">记忆库</span>
-            <h3>已生成报告记忆库</h3>
-            <p>这里保存当前账号已经生成完成的报告记录。关闭网页后再次登录，1 小时内仍可预览和下载；倒计时结束后图片会自动删除。</p>
+            <h3>生成记录记忆库</h3>
+            <p>这里保存当前账号 1 小时内可预览和下载的生成图片；如果部分图片失败，可点击失败图片的“重试”继续生成。</p>
           </div>
           {user ? <button className="btn btn-ghost" type="button" disabled={memoryLoading} onClick={loadMemoryJobs}>{memoryLoading ? "刷新中..." : "刷新记忆库"}</button> : null}
         </div>
 
         <div className="retention-notice memory-retention">
           <strong>保存规则</strong>
-          <span>生成图片会进入 COS 云端存储并保留 1 小时。记忆库长期保留生成记录，但过期图片不再预览或下载。</span>
+          <span>生成图片会进入 COS 云端存储并保留 1 小时。过期后会自动从记忆库和云端存储中清理，请及时下载保存。</span>
         </div>
 
         {!user ? (
           <div className="memory-empty">登录后可查看自己的生成记录和未过期报告图。</div>
         ) : memoryError ? (
           <div className="memory-empty error">{memoryError}</div>
-        ) : memoryLoading && memoryJobs.length === 0 ? (
+        ) : memoryLoading && visibleMemoryJobs.length === 0 ? (
           <div className="memory-empty">正在读取记忆库...</div>
-        ) : memoryJobs.length === 0 ? (
-          <div className="memory-empty">生成完成的报告会出现在这里，关闭网页后再次登录仍可查看未过期图片。</div>
+        ) : visibleMemoryJobs.length === 0 ? (
+          <div className="memory-empty">生成完成的报告会出现在这里，图片仅保留 1 小时，请及时下载。</div>
         ) : (
           <div className="memory-job-list">
-            {memoryJobs.map((memoryJob) => {
+            {visibleMemoryJobs.map((memoryJob) => {
               const memoryTasks = [...memoryJob.tasks].sort((a, b) => a.imageNo - b.imageNo);
-              const availableCount = memoryTasks.filter((task) => task.outputUrl).length;
+              const availableCount = memoryTasks.length;
+              const memoryStatus = getMemoryJobStatus(memoryJob);
 
               return (
                 <article className="memory-job" key={memoryJob.id}>
@@ -309,7 +329,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                       <h4>生成记录 · {formatDateTime(memoryJob.completedAt ?? memoryJob.updatedAt ?? memoryJob.createdAt ?? "")}</h4>
                       <p>Job {memoryJob.id} · {availableCount}/{memoryTasks.length} 张图片仍可查看</p>
                     </div>
-                    <span className="status done">已完成</span>
+                    <span className={`status ${memoryStatus.className}`}>{memoryStatus.label}</span>
                   </div>
 
                   <div className="memory-grid">
@@ -330,9 +350,14 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                             <small>{expiryLabel || "生成图片仅保留 1 小时"}</small>
                             {task.outputUrl ? (
                               <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button>
-                            ) : (
+                            ) : task.outputExpired ? (
                               <em>无法预览或下载</em>
-                            )}
+                            ) : null}
+                            {canRetryTask(task) ? (
+                              <button className="retry-link" type="button" disabled={isClientDriving || retryingTaskId === task.id} onClick={() => handleRetryTask(task)}>
+                                {retryingTaskId === task.id ? "提交中..." : "重试"}
+                              </button>
+                            ) : null}
                           </div>
                         </article>
                       );

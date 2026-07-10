@@ -783,8 +783,7 @@ body:has(.upload-page) {
   color: var(--upload-danger) !important;
 }
 
-.upload-page .task-link,
-.upload-page .retry-link {
+.upload-page .task-link {
   display: inline-flex;
   margin-top: 8px;
   margin-right: 10px;
@@ -794,6 +793,22 @@ body:has(.upload-page) {
   font-size: 12px;
   font-weight: 900;
   text-decoration: underline;
+}
+
+.upload-page .retry-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: 28px;
+  margin-top: 8px;
+  border-radius: 999px;
+  padding: 5px 14px;
+  background: #24211e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  text-decoration: none;
 }
 
 .upload-page .task-progress {
@@ -809,6 +824,14 @@ body:has(.upload-page) {
   color: var(--upload-text-sub);
   font-size: 12px;
   font-weight: 900;
+}
+
+.upload-page .task-progress.no-progress .task-progress-top {
+  margin-bottom: 0;
+}
+
+.upload-page .task-progress.no-progress .task-progress-top span {
+  margin-left: auto;
 }
 
 .upload-page .task-progress-top b {

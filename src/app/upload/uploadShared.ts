@@ -26,7 +26,7 @@ export type UploadSlot = {
 
 export type UploadSlotPreview = UploadSlot & { url: string | null };
 
-export type DisplayTaskProgress = { percent: number; label: string };
+export type DisplayTaskProgress = { percent: number; label: string; showProgress: boolean };
 
 export const maxPhotos = 3;
 
@@ -71,12 +71,30 @@ export const reportTemplates = [
 
 export const initialPhotoSlots = (): UploadSlot[] => uploadSlotMeta.map((slot) => ({ ...slot, file: null }));
 
+export function getMemoryJobStatus(job: JobDetail) {
+  if (job.status === "completed") return { className: "done", label: "已完成" };
+  if (job.status === "partial_failed") return { className: "fail", label: "部分完成" };
+  if (job.status === "processing" || job.status === "pending") return { className: "running", label: "生成中" };
+  if (job.status === "closed") return { className: "pending", label: "已取消" };
+  return { className: "pending", label: job.status };
+}
+
+export function isRetryableTask(task: Task | undefined) {
+  return Boolean(
+    task?.status === "failed" &&
+    typeof task.attemptCount === "number" &&
+    typeof task.maxAttempts === "number" &&
+    task.attemptCount < task.maxAttempts
+  );
+}
+
 export function getUserFacingTaskError(task: Task) {
-  if (task.lastErrorCode === "RETRY_LIMIT_REACHED") return "该图片已达到最大重试次数，请重新生成整份报告。";
-  if (task.lastErrorCode === "TIMEOUT") return "单张超过 5 分钟未出图，已停止。请重新生成整份报告。";
-  if (task.status === "retrying") return "网络原因导致生成暂时中断，系统正在自动重试；你可以浏览本站其他页面，请勿关闭标签页。";
-  if (task.status === "failed") return "网络原因导致本张生成未成功，请重新生成整份报告。";
-  if (task.stage === "model_request_failed") return "网络原因导致生成暂时中断，系统正在自动重试；你可以浏览本站其他页面，请勿关闭标签页。";
+  const retryable = isRetryableTask(task);
+  if (task.lastErrorCode === "RETRY_LIMIT_REACHED" || (task.status === "failed" && !retryable)) return "该图片已达到最大重试次数，请重新生成整份报告。";
+  if (task.lastErrorCode === "TIMEOUT") return retryable ? "本张生成超时，可点击重试。" : "本张生成超时，请重新生成整份报告。";
+  if (task.status === "retrying") return "已提交重试，正在等待生成。";
+  if (task.status === "failed") return retryable ? "本张生成失败，可点击重试。" : "本张生成失败，请重新生成整份报告。";
+  if (task.stage === "model_request_failed") return "正在生成中，请稍后查看结果。";
   return task.lastErrorMessage ?? "生成暂时中断，请重新生成整份报告。";
 }
 
@@ -111,14 +129,16 @@ export function getDisplayTaskProgress({
   isGeneratingJob: boolean;
   visualTaskProgress: Record<string, number>;
 }): DisplayTaskProgress {
-  if (task?.status === "success") return { percent: 100, label: "生成完成" };
-  if (task?.status === "failed") return { percent: 100, label: task.lastErrorCode === "TIMEOUT" ? "已停止" : "生成失败" };
-  if (!isGeneratingJob || !isVisuallyAdvancingTask(task)) return getBackendTaskProgress(task);
+  if (task?.status === "success") return { percent: 100, label: "生成完成", showProgress: true };
+  if (task?.status === "failed") return { percent: 0, label: task.lastErrorCode === "TIMEOUT" ? "已停止" : "生成失败", showProgress: false };
+  const backend = getBackendTaskProgress(task);
+  if (!isGeneratingJob) return { percent: 0, label: backend.label, showProgress: false };
+  if (!isVisuallyAdvancingTask(task)) return { percent: backend.percent, label: backend.label, showProgress: true };
 
   const key = getVisualProgressKey(jobId, index, task);
   const fallback = Math.max(1, getBackendTaskProgress(task).percent);
   const percent = Math.min(99, Math.max(1, Math.round(visualTaskProgress[key] ?? fallback)));
-  return { percent, label: getGeneratingProgressLabel(percent, task) };
+  return { percent, label: getGeneratingProgressLabel(percent, task), showProgress: true };
 }
 
 export function getJobDisplayPercent(job: JobDetail, taskProgressList: DisplayTaskProgress[]) {
@@ -203,17 +223,17 @@ export function getBackendTaskProgress(task?: Task) {
 export function getProgressTitle(job: JobDetail | null, generationState: GenerationState) {
   if (!job) return "等待开始生成";
   if (job.status === "completed") return "全部生成完成";
-  if (job.status === "closed") return "本次生成已失效";
-  if (job.failedTasks > 0 && isTerminalJob(job)) return "生成暂停";
-  if (generationState === "running" || generationState === "waiting_inflight" || generationState === "submitting") return "本站内持续生成报告";
-  if (generationState === "interrupted") return "本次生成已停止";
+  if (job.status === "closed") return "本次生成已取消";
+  if (job.failedTasks > 0 && isTerminalJob(job)) return "部分图片未成功";
+  if (generationState === "running" || generationState === "waiting_inflight" || generationState === "submitting") return "持续生成报告";
+  if (generationState === "interrupted") return "生成中";
   if (generationState === "error") return "生成遇到错误";
   return "等待开始生成";
 }
 
 export function getGenerateButtonText({ activeJob, loading, generationState }: { activeJob: JobDetail | null; loading: boolean; generationState: GenerationState }) {
   if (loading || generationState === "submitting") return "提交中...";
-  if (generationState === "running" || generationState === "waiting_inflight") return "生成中，可浏览本站";
+  if (generationState === "running" || generationState === "waiting_inflight") return "生成中";
   if (activeJob && isTerminalJob(activeJob)) return "再次生成";
   return "开始生成报告";
 }

@@ -6,13 +6,16 @@ import { useGeneration } from "@/app/generation/GenerationProvider";
 import type { JobDetail, Task } from "@/app/generation/types";
 import {
   buildInitialVisualProgress,
+  getBackendTaskProgress,
   getDisplayTaskProgress,
   getGenerateButtonText,
   getJobDisplayPercent,
   getProgressTitle,
   getReportFileName,
   getTaskExpiryLabel,
+  getVisualProgressKey,
   initialPhotoSlots,
+  isRetryableTask,
   maxPhotos,
   reportTemplates,
   shallowEqualProgress,
@@ -41,6 +44,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     isGeneratingJob,
     isJobLocked,
     startGeneration,
+    retryFailedTask,
+    loadCurrentJob,
     stopForLogout,
     resetGenerationState,
     setMessage,
@@ -54,6 +59,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const [memoryJobs, setMemoryJobs] = useState<JobDetail[]>([]);
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memoryError, setMemoryError] = useState("");
+  const [retryingTaskId, setRetryingTaskId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const files = useMemo(() => photoSlots.map((slot) => slot.file).filter((file): file is File => Boolean(file)), [photoSlots]);
@@ -62,7 +68,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     [photoSlots]
   );
   const sortedTasks = useMemo(() => [...(activeJob?.tasks ?? [])].sort((a, b) => a.imageNo - b.imageNo), [activeJob?.tasks]);
-  const uploadLockedMessage = "报告正在生成中，可以浏览本站其他页面，但请勿更换照片、刷新、退出登录或离开本站。";
+  const uploadLockedMessage = "报告正在生成中，请勿刷新、关闭页面、退出登录或离开本站。";
   const taskProgressList = reportTemplates.map((_, index) => getDisplayTaskProgress({
     task: sortedTasks[index],
     index,
@@ -119,11 +125,43 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   }, [activeJob?.id, activeJob?.tasks]);
 
   useEffect(() => {
+    if (!activeJob || !isGeneratingJob) return;
+
+    const timer = window.setInterval(() => {
+      setVisualTaskProgress((current) => {
+        let changed = false;
+        const next = { ...current };
+        const tasks = [...activeJob.tasks].sort((a, b) => a.imageNo - b.imageNo);
+
+        reportTemplates.forEach((_, index) => {
+          const task = tasks[index];
+          if (task?.status !== "processing") return;
+
+          const key = getVisualProgressKey(activeJob.id, index, task);
+          const backendPercent = getBackendTaskProgress(task).percent;
+          const currentPercent = Math.max(current[key] ?? 1, backendPercent, 1);
+          const step = currentPercent < 35 ? 2.4 : currentPercent < 70 ? 1.6 : currentPercent < 90 ? 0.85 : 0.35;
+          const nextPercent = Math.min(99, Math.max(currentPercent, backendPercent) + step);
+
+          if (nextPercent > currentPercent) {
+            next[key] = nextPercent;
+            changed = true;
+          }
+        });
+
+        return changed ? next : current;
+      });
+    }, 1200);
+
+    return () => window.clearInterval(timer);
+  }, [activeJob, isGeneratingJob]);
+
+  useEffect(() => {
     setActiveReportIndex(0);
   }, [activeJob?.id]);
 
   useEffect(() => {
-    if (user && activeJob?.status === "completed") void loadMemoryJobs();
+    if (user && (activeJob?.status === "completed" || activeJob?.status === "partial_failed")) void loadMemoryJobs();
   }, [user?.id, activeJob?.id, activeJob?.status]);
 
   async function loadCurrentUser() {
@@ -133,6 +171,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
       setUser(data.user);
       if (data.user) {
         setMessage("");
+        await loadCurrentJob().catch(() => null);
         void loadMemoryJobs();
       } else {
         setMemoryJobs([]);
@@ -163,7 +202,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setUser(null);
     setMemoryJobs([]);
     setVisualTaskProgress({});
-    setMessage("已退出登录。本次未完成生成已失效。需要登录后重新生成报告。");
+    setMessage("已退出登录。");
     setShowRechargeLink(false);
   }
 
@@ -179,6 +218,16 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     resetGenerationState();
     setShowRechargeLink(false);
     setMessage(file ? "照片已上传，可继续补充其他角度或直接开始生成。" : "未选择有效图片。请上传 JPG / PNG / WEBP 照片。");
+  }
+
+  async function handleRetryTask(task: Task) {
+    if (!isRetryableTask(task) || retryingTaskId) return;
+    setRetryingTaskId(task.id);
+    try {
+      await retryFailedTask(task.id);
+    } finally {
+      setRetryingTaskId(null);
+    }
   }
 
   async function downloadGeneratedReport(task: Task) {
@@ -217,6 +266,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     downloadGeneratedReports,
     generatedTasks,
     handleMainGenerateAction,
+    handleRetryTask,
     homeHref,
     isClientDriving,
     isGeneratingJob,
@@ -234,12 +284,14 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     percent,
     progressTitle,
     reportTemplates,
+    retryingTaskId,
     setActiveReportIndex,
     showRechargeLink,
     slotPreviews,
     sortedTasks,
     taskProgressList,
     total,
+    canRetryTask: isRetryableTask,
     updatePhotoSlot,
     uploadLockedMessage,
     user,

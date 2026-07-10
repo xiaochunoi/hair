@@ -20,8 +20,8 @@ export function nextRetryAt(attemptCount: number, now = new Date()) {
   return new Date(now.getTime() + delayMinutes * 60_000);
 }
 
-export function shouldRetryTask(task: Pick<GenerateTaskItem, "attemptCount" | "maxAttempts">, code?: string | null) {
-  return task.attemptCount < task.maxAttempts && isRetryableError(code);
+export function shouldRetryTask(_task: Pick<GenerateTaskItem, "attemptCount" | "maxAttempts">, _code?: string | null) {
+  return false;
 }
 
 export function classifyUnknownError(error: unknown): { code: NormalizedErrorCode; message: string } {

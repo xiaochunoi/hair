@@ -41,6 +41,8 @@ export type RunJobResponse = {
     totalCount: number;
     remainingCount: number;
     processingCount: number;
+    effectiveLimit?: number;
+    effectiveConcurrency?: number;
     canContinue: boolean;
     nextRunAt: string | null;
   };

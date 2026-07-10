@@ -26,8 +26,8 @@ async function main() {
     if (shouldCleanupAssets) {
       lastAssetCleanupAt = Date.now();
       const cleanup = await cleanupExpiredGeneratedAssets();
-      if (cleanup.deleted > 0 || cleanup.failed > 0) {
-        console.log(`[report-worker] asset cleanup checked=${cleanup.checked} deleted=${cleanup.deleted} failed=${cleanup.failed}`);
+      if (cleanup.jobsDeleted > 0 || cleanup.storageDeleted > 0 || cleanup.assetsDeleted > 0 || cleanup.failed > 0) {
+        console.log(`[report-worker] asset cleanup checked=${cleanup.checked} storageDeleted=${cleanup.storageDeleted} jobsDeleted=${cleanup.jobsDeleted} assetsDeleted=${cleanup.assetsDeleted} failed=${cleanup.failed}`);
       }
     }
   }

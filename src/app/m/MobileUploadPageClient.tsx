@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useUploadGenerationController } from "@/app/upload/useUploadGenerationController";
-import { formatDateTime, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "@/app/upload/uploadShared";
+import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getVisualTaskStatus } from "@/app/upload/uploadShared";
 import styles from "./MobileUploadPage.module.css";
 
 function statusClass(className: string) {
@@ -26,6 +26,7 @@ export default function MobileUploadPageClient() {
     downloadGeneratedReports,
     generatedTasks,
     handleMainGenerateAction,
+    handleRetryTask,
     isClientDriving,
     isGeneratingJob,
     isJobLocked,
@@ -41,17 +42,25 @@ export default function MobileUploadPageClient() {
     percent,
     progressTitle,
     reportTemplates,
+    retryingTaskId,
     setActiveReportIndex,
     showRechargeLink,
     slotPreviews,
     sortedTasks,
     taskProgressList,
     total,
+    canRetryTask,
     updatePhotoSlot,
     uploadLockedMessage,
     user,
     logout
   } = useUploadGenerationController({ homeHref: "/m", returnPath: "/m" });
+  const visibleMemoryJobs = memoryJobs
+    .map((memoryJob) => ({
+      ...memoryJob,
+      tasks: memoryJob.tasks.filter((task) => task.outputUrl && !task.outputExpired)
+    }))
+    .filter((memoryJob) => memoryJob.tasks.length > 0);
 
   return (
     <main className={styles.page}>
@@ -89,8 +98,8 @@ export default function MobileUploadPageClient() {
           <p>当前图片生成仍受技术能力、上传照片清晰度、角度、光线、遮挡、发型露出程度等因素影响，系统不能保证生成结果与本人百分百相似，也不能保证每一张图都完全符合你的预期。</p>
           <p>报告图片中的文字、符号、边缘细节、手部、配饰、眼镜、发丝、服装纹理等位置，可能出现变形、错字、缺字、模糊、比例不自然或局部崩坏，这是现阶段 AI 图片生成常见情况。</p>
           <p>生成结果主要用于发型、妆容、穿搭和形象方向参考，不等同于真人写真、证件照、医学建议或专业线下设计定稿。介意相似度、文字准确性、细节稳定性或对结果有强确定性要求的用户，建议暂不下单。</p>
-          <p>生成过程中请勿退出页面或关闭浏览器；如主动退出、中断或离开导致生成流程无法继续，已消耗的生成次数不返还。生成过程中如果单张图片出现失败，可在页面内使用重试功能继续生成。</p>
-          <p>一旦开始生成，将按系统资源消耗扣除次数；所有生成图片仅供参考，请以实际发型师沟通、个人审美和现实执行效果为准。</p>
+          <p>生成过程中请勿退出页面或关闭浏览器；如果单张图片失败，可在页面内使用重试功能继续生成。</p>
+          <p>一旦开始生成，将按系统资源消耗预留权益；成功图片才会扣除，失败图片可重试或按规则退回。所有生成图片仅供参考，请以实际发型师沟通、个人审美和现实执行效果为准。</p>
         </div>
       </section>
 
@@ -180,17 +189,24 @@ export default function MobileUploadPageClient() {
                   <strong>{task?.taskName ?? report.taskTitle}</strong>
                   <em className={`${styles.status} ${statusClass(status.className)}`}>{status.label}</em>
                 </button>
-                <p>{task?.stage ? `阶段：${task.stage}` : report.detail}</p>
-                {task?.lastErrorMessage ? <p className={styles.taskError}>{getUserFacingTaskError(task)}</p> : null}
+                {task?.stage && task.status !== "failed" ? <p>阶段：{task.stage}</p> : null}
+                {!task ? <p>{report.detail}</p> : null}
                 {task?.outputExpired ? <p className={styles.taskError}>图片已超过 1 小时保留时间，无法预览或下载。</p> : null}
                 <div className={styles.taskProgressTop}>
                   <span>{progress.label}</span>
-                  <b>{progress.percent}%</b>
+                  {progress.showProgress ? <b>{progress.percent}%</b> : null}
                 </div>
-                <div className={styles.miniProgress}><i style={{ width: `${progress.percent}%` }} /></div>
+                {progress.showProgress ? <div className={styles.miniProgress}><i style={{ width: `${progress.percent}%` }} /></div> : null}
                 <div className={styles.taskFoot}>
                   {task?.assetExpiresAt ? <small>{getTaskExpiryLabel(task, now)}</small> : <small>生成后可下载高清报告图</small>}
-                  {task?.outputUrl ? <button type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : null}
+                  <span className={styles.taskActions}>
+                    {task?.outputUrl ? <button type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : null}
+                    {task && canRetryTask(task) ? (
+                      <button type="button" disabled={isClientDriving || retryingTaskId === task.id} onClick={() => handleRetryTask(task)}>
+                        {retryingTaskId === task.id ? "提交中" : "重试"}
+                      </button>
+                    ) : null}
+                  </span>
                 </div>
               </article>
             );
@@ -255,18 +271,19 @@ export default function MobileUploadPageClient() {
         </div>
 
         {!user ? (
-          <div className={styles.empty}>登录后可查看自己的生成记录。</div>
+          <div className={styles.empty}>登录后可查看 1 小时内可下载的生成图片。</div>
         ) : memoryError ? (
           <div className={`${styles.empty} ${styles.errorEmpty}`}>{memoryError}</div>
-        ) : memoryLoading && memoryJobs.length === 0 ? (
+        ) : memoryLoading && visibleMemoryJobs.length === 0 ? (
           <div className={styles.empty}>正在读取记忆库...</div>
-        ) : memoryJobs.length === 0 ? (
-          <div className={styles.empty}>生成完成的报告会出现在这里。</div>
+        ) : visibleMemoryJobs.length === 0 ? (
+          <div className={styles.empty}>生成完成的报告会出现在这里，图片过期后会自动清理。</div>
         ) : (
           <div className={styles.memoryList}>
-            {memoryJobs.map((memoryJob) => {
+            {visibleMemoryJobs.map((memoryJob) => {
               const memoryTasks = [...memoryJob.tasks].sort((a, b) => a.imageNo - b.imageNo);
-              const availableCount = memoryTasks.filter((task) => task.outputUrl).length;
+              const availableCount = memoryTasks.length;
+              const memoryStatus = getMemoryJobStatus(memoryJob);
 
               return (
                 <article className={styles.memoryJob} key={memoryJob.id}>
@@ -275,7 +292,7 @@ export default function MobileUploadPageClient() {
                       <strong>{formatDateTime(memoryJob.completedAt ?? memoryJob.updatedAt ?? memoryJob.createdAt ?? "")}</strong>
                       <span>Job {memoryJob.id} · {availableCount}/{memoryTasks.length} 张可查看</span>
                     </div>
-                    <em>已完成</em>
+                    <em>{memoryStatus.label}</em>
                   </div>
 
                   <div className={styles.memoryGrid}>
@@ -288,7 +305,12 @@ export default function MobileUploadPageClient() {
                           {task.outputUrl ? <img src={task.outputUrl} alt={`记忆库报告图 ${task.imageNo}`} /> : <div>已过期</div>}
                           <strong>{String(task.imageNo).padStart(2, "0")} · {task.taskName}</strong>
                           <small>{expiryLabel || "生成图片仅保留 1 小时"}</small>
-                          {task.outputUrl ? <button type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : <em>无法下载</em>}
+                          {task.outputUrl ? <button type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : task.outputExpired ? <em>无法下载</em> : null}
+                          {canRetryTask(task) ? (
+                            <button type="button" disabled={isClientDriving || retryingTaskId === task.id} onClick={() => handleRetryTask(task)}>
+                              {retryingTaskId === task.id ? "提交中" : "重试"}
+                            </button>
+                          ) : null}
                         </article>
                       );
                     })}

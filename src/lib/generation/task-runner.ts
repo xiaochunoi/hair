@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { areDependenciesSatisfied, getBlockingDependencies } from "@/lib/domain/dependencies";
 import { canRunTask } from "@/lib/domain/task-state-machine";
 import { classifyUnknownError, nextRetryAt, shouldRetryTask } from "@/lib/domain/retry-policy";
-import { buildMockPng, buildRenderedPrompt, readSourceAssetIds } from "@/lib/generation/prompt";
+import { buildMockPng, buildRenderedPrompt, selectSourceAssetIdsForTask } from "@/lib/generation/prompt";
 import { generateReportImage } from "@/lib/generation/openai-image-provider";
 import { captureTaskCredits } from "@/lib/services/credit-service";
 import { refreshJobProgress } from "@/lib/services/order-service";
@@ -173,7 +173,7 @@ export async function runTask(taskId: string, userId?: string) {
     const template = await loadReportTemplate(task.taskType);
     await prisma.taskEvent.create({ data: { jobId: task.jobId, taskId: task.id, type: "template_loaded", payloadJson: { templateId: template.template_id } } });
 
-    const sourceAssetIds = readSourceAssetIds(task.job.order.sourceAssetsJson);
+    const sourceAssetIds = selectSourceAssetIdsForTask(task.taskType, task.job.order);
     const sourceAssets = await loadAssetsInOrder(sourceAssetIds, task.job.userId);
     if (sourceAssets.length === 0) throw new Error("缺少源照片资产，无法生成报告图");
 

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { createGenerationOrder, fetchJob, GenerationClientError, invalidateJob, invalidateJobOnPageExit, runJobOnce } from "./job-client";
+import { createGenerationOrder, fetchCurrentJob, fetchJob, GenerationClientError, invalidateJob, retryTask, runJobOnce } from "./job-client";
 import type { CreatedOrder, GenerationState, JobDetail } from "./types";
 
 type GenerationContextValue = {
@@ -17,9 +17,10 @@ type GenerationContextValue = {
   isGeneratingJob: boolean;
   isJobLocked: boolean;
   startGeneration: (files: File[]) => Promise<void>;
+  retryFailedTask: (taskId: string) => Promise<void>;
   refreshJob: (jobId?: string) => Promise<JobDetail>;
+  loadCurrentJob: () => Promise<JobDetail | null>;
   invalidateActiveJob: () => Promise<void>;
-  invalidateActiveJobOnLeave: () => void;
   stopForLogout: () => Promise<void>;
   clearGenerationState: () => void;
   resetGenerationState: () => void;
@@ -38,7 +39,6 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
   const [loading, setLoading] = useState(false);
   const [generationState, setGenerationState] = useState<GenerationState>("idle");
   const generationSessionRef = useRef(0);
-  const activeRunAbortRef = useRef<AbortController | null>(null);
   const activeJobIdRef = useRef<string | null>(null);
   const activeJobTerminalRef = useRef(true);
   const invalidatedJobIdsRef = useRef<Set<string>>(new Set());
@@ -54,8 +54,6 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     return () => {
       mountedRef.current = false;
       generationSessionRef.current += 1;
-      invalidateActiveJobOnLeave();
-      activeRunAbortRef.current?.abort();
     };
   }, []);
 
@@ -63,25 +61,6 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     activeJobIdRef.current = activeJob?.id ?? null;
     activeJobTerminalRef.current = activeJob ? isTerminalJob(activeJob) : true;
   }, [activeJob]);
-
-  useEffect(() => {
-    const handlePageHide = () => {
-      invalidateActiveJobOnLeave();
-    };
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (activeJobIdRef.current && !activeJobTerminalRef.current) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-
-    window.addEventListener("pagehide", handlePageHide);
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => {
-      window.removeEventListener("pagehide", handlePageHide);
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
-  }, []);
 
   async function startGeneration(files: File[]) {
     if (files.length < 1 || files.length > 3) return;
@@ -96,9 +75,9 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
       activeJobIdRef.current = data.job.id;
       activeJobTerminalRef.current = isTerminalJob(data.job);
       invalidatedJobIdsRef.current.delete(data.job.id);
-      setMessage("正在连续生成 5 张报告图。你可以在本站内浏览其他页面，生成会继续；请勿刷新、关闭标签页、退出登录或离开本站。");
+      setMessage("正在连续生成 5 张报告图。生成过程中请勿刷新、关闭页面、退出登录或离开本站；如果部分图片失败，可点击失败卡片上的“重试”继续生成。");
       setLoading(false);
-      void runClientGenerationLoop(data.job.id);
+      void runJobPollingLoop(data.job.id);
     } catch (error) {
       if (error instanceof GenerationClientError) {
         if (error.status === 401) {
@@ -115,7 +94,7 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     }
   }
 
-  async function runClientGenerationLoop(jobId: string) {
+  async function runJobPollingLoop(jobId: string) {
     const sessionId = generationSessionRef.current + 1;
     generationSessionRef.current = sessionId;
     setGenerationState("running");
@@ -132,49 +111,32 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
 
         if (current.runState.hasInFlightTask) {
           setGenerationState("waiting_inflight");
-          await waitForNextRun(2500);
+          await waitForNextPoll(current);
           continue;
         }
 
-        activeRunAbortRef.current?.abort();
-        const controller = new AbortController();
-        activeRunAbortRef.current = controller;
-        setGenerationState("running");
-
-        const data = await runJobOnce(jobId, controller.signal);
-        if (!isCurrentGenerationSession(sessionId)) return;
-
-        setJob(data.job);
-        if (isTerminalJob(data.job)) {
-          finishByJob(data.job);
-          return;
-        }
-
-        if (data.run.status === "in_progress") {
-          setGenerationState("waiting_inflight");
-          await waitForNextRun(2500);
-          continue;
-        }
-
-        if (data.run.status === "no_runnable_task") {
-          if (data.run.nextRunAt) {
-            setGenerationState("waiting_inflight");
-            await waitForNextRun(Math.max(1000, Math.min(15000, new Date(data.run.nextRunAt).getTime() - Date.now())));
+        if (current.runState.canContinue) {
+          setGenerationState("running");
+          const run = await runJobOnce(jobId);
+          if (!isCurrentGenerationSession(sessionId)) return;
+          setJob(run.job);
+          if (run.run.status === "completed" || isTerminalJob(run.job)) {
+            finishByJob(run.job);
+            return;
+          }
+          if (run.job.runState.canContinue && !run.job.runState.hasInFlightTask) {
             continue;
           }
-          setMessage("本次生成已停止，请重新开始生成。");
-          setGenerationState("error");
-          return;
+          await waitForNextPoll(run.job);
+          continue;
         }
+
+        setGenerationState("running");
+        await waitForNextPoll(current);
       }
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
       setGenerationState("error");
-      setMessage(error instanceof Error ? error.message : "生成任务执行失败");
-    } finally {
-      if (generationSessionRef.current === sessionId) {
-        activeRunAbortRef.current = null;
-      }
+      setMessage(error instanceof Error ? error.message : "刷新生成进度失败");
     }
   }
 
@@ -186,10 +148,49 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     return new Promise((resolve) => window.setTimeout(resolve, ms));
   }
 
+  function waitForNextPoll(current: JobDetail) {
+    if (current.runState.nextRunAt) {
+      const delay = new Date(current.runState.nextRunAt).getTime() - Date.now();
+      return waitForNextRun(Math.max(1000, Math.min(15000, delay)));
+    }
+    return waitForNextRun(current.runState.hasInFlightTask ? 2500 : 4000);
+  }
+
   function finishByJob(nextJob: JobDetail) {
     setJob(nextJob);
     setGenerationState(nextJob.status === "completed" ? "completed" : "partial_failed");
-    setMessage(nextJob.status === "completed" ? "5 张报告图已全部生成完成，图片将保留 1 天，请及时下载。" : getPartialFailureMessage(nextJob));
+    setMessage(nextJob.status === "completed" ? "5 张报告图已全部生成完成，图片将保留 1 小时，请及时下载。" : getPartialFailureMessage(nextJob));
+  }
+
+  async function retryFailedTask(taskId: string) {
+    setShowRechargeLink(false);
+    setMessage("已提交重试，正在重新生成该张报告图...");
+    try {
+      const nextJob = await retryTask(taskId);
+      setOrder(null);
+      setJob(nextJob);
+      activeJobIdRef.current = nextJob.id;
+      activeJobTerminalRef.current = isTerminalJob(nextJob);
+      invalidatedJobIdsRef.current.delete(nextJob.id);
+      if (isTerminalJob(nextJob)) {
+        finishByJob(nextJob);
+      } else {
+        void runJobPollingLoop(nextJob.id);
+      }
+    } catch (error) {
+      if (error instanceof GenerationClientError) {
+        if (error.status === 401) {
+          router.push("/login?next=/upload");
+          return;
+        }
+        if (error.status === 402 || error.code === "INSUFFICIENT_GENERATION_PACKAGE") {
+          setShowRechargeLink(true);
+        }
+      }
+      setMessage(error instanceof Error ? error.message : "重试失败");
+      setGenerationState(activeJob && isTerminalJob(activeJob) ? "partial_failed" : "error");
+      if (activeJob?.id) void refreshJob(activeJob.id).catch(() => undefined);
+    }
   }
 
   async function refreshJob(jobId = activeJob?.id) {
@@ -199,6 +200,31 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     return nextJob;
   }
 
+  async function loadCurrentJob() {
+    const currentJob = await fetchCurrentJob();
+    if (!currentJob) return null;
+    hydrateJob(currentJob);
+    return currentJob;
+  }
+
+  function hydrateJob(nextJob: JobDetail) {
+    generationSessionRef.current += 1;
+    setOrder(null);
+    setJob(nextJob);
+    activeJobIdRef.current = nextJob.id;
+    activeJobTerminalRef.current = isTerminalJob(nextJob);
+    invalidatedJobIdsRef.current.delete(nextJob.id);
+
+    if (isTerminalJob(nextJob)) {
+      finishByJob(nextJob);
+      return;
+    }
+
+    setGenerationState("running");
+    setMessage("正在继续生成报告图，请勿刷新、关闭页面、退出登录或离开本站。");
+    void runJobPollingLoop(nextJob.id);
+  }
+
   async function invalidateActiveJob() {
     const jobId = activeJobIdRef.current;
     if (!jobId || activeJobTerminalRef.current || invalidatedJobIdsRef.current.has(jobId)) return;
@@ -206,17 +232,8 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     await invalidateJob(jobId);
   }
 
-  function invalidateActiveJobOnLeave() {
-    const jobId = activeJobIdRef.current;
-    if (!jobId || activeJobTerminalRef.current || invalidatedJobIdsRef.current.has(jobId)) return;
-    invalidatedJobIdsRef.current.add(jobId);
-    invalidateJobOnPageExit(jobId);
-  }
-
   async function stopForLogout() {
-    await invalidateActiveJob();
     generationSessionRef.current += 1;
-    activeRunAbortRef.current?.abort();
     clearGenerationState();
   }
 
@@ -245,9 +262,10 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     isGeneratingJob,
     isJobLocked,
     startGeneration,
+    retryFailedTask,
     refreshJob,
+    loadCurrentJob,
     invalidateActiveJob,
-    invalidateActiveJobOnLeave,
     stopForLogout,
     clearGenerationState,
     resetGenerationState,
@@ -267,7 +285,7 @@ export function useGeneration() {
 function getPartialFailureMessage(job: JobDetail) {
   const failed = job.failedTasks;
   const completed = job.completedTasks;
-  if (job.retryableFailedTasks === 0) return `已生成 ${completed} 张，${failed} 张未成功。请重新生成整份报告。`;
+  if (job.retryableFailedTasks && job.retryableFailedTasks > 0) return `已生成 ${completed} 张，${failed} 张未成功。可点击失败卡片上的“重试”继续生成。`;
   return `已生成 ${completed} 张，${failed} 张未成功。请重新生成整份报告。`;
 }
 

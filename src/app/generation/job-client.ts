@@ -20,15 +20,29 @@ export async function fetchJob(jobId: string) {
   return data;
 }
 
+export async function fetchCurrentJob() {
+  const response = await fetch("/api/jobs/current");
+  const data: { job: JobDetail | null; message?: string } = await response.json();
+  if (!response.ok) throw new Error(data.message ?? "读取当前生成任务失败");
+  return data.job;
+}
+
 export async function runJobOnce(jobId: string, signal?: AbortSignal) {
   const response = await fetch("/api/jobs/run", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jobId, limit: 1 }),
+    body: JSON.stringify({ jobId }),
     signal
   });
   const data: RunJobResponse & { message?: string } = await response.json();
   if (!response.ok) throw new Error(data.message ?? "生成任务执行失败");
+  return data;
+}
+
+export async function retryTask(taskId: string) {
+  const response = await fetch(`/api/tasks/${taskId}/retry`, { method: "POST" });
+  const data: JobDetail & { message?: string; code?: string } = await response.json();
+  if (!response.ok) throw new GenerationClientError(data.message ?? "重试失败", response.status, data.code);
   return data;
 }
 
