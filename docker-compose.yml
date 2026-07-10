@@ -27,14 +27,14 @@ services:
     container_name: hair-design-app
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "3011:3000"
     env_file:
       - .env
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-hair}:${POSTGRES_PASSWORD:-hair_password}@postgres:5432/${POSTGRES_DB:-hair_design}?schema=public
       LOCAL_STORAGE_DIR: /app/storage
-      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3011}
     volumes:
       - app-storage:/app/storage
     depends_on:
@@ -59,7 +59,7 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-hair}:${POSTGRES_PASSWORD:-hair_password}@postgres:5432/${POSTGRES_DB:-hair_design}?schema=public
       LOCAL_STORAGE_DIR: /app/storage
-      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3011}
     volumes:
       - app-storage:/app/storage
     depends_on:
