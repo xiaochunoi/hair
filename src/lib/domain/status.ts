@@ -13,7 +13,7 @@ export const REPORT_TASKS = [
   {
     imageNo: 2,
     taskType: "hairstyle_recommendation",
-    taskName: "发型设计推荐图",
+    taskName: "发型/妆容推荐图",
     templateId: "hairstyle_prompt",
     templateVersion: "txt-1.0.0",
     dependencies: [] as number[]
@@ -29,7 +29,7 @@ export const REPORT_TASKS = [
   {
     imageNo: 4,
     taskType: "color_makeup_outfit",
-    taskName: "妆容设计推荐图",
+    taskName: "整体形象分析图",
     templateId: "makeup_prompt",
     templateVersion: "txt-1.0.0",
     dependencies: [] as number[]
