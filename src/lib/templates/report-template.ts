@@ -25,7 +25,7 @@ const promptTemplateByTaskType: Record<
   },
   hairstyle_recommendation: {
     templateId: "hairstyle_prompt",
-    templateName: "发型/妆容推荐图",
+    templateName: "发型设计推荐图",
     imageNo: 2,
     fileName: "发型.txt"
   },
@@ -37,7 +37,7 @@ const promptTemplateByTaskType: Record<
   },
   color_makeup_outfit: {
     templateId: "makeup_prompt",
-    templateName: "整体形象分析图",
+    templateName: "妆容设计推荐图",
     imageNo: 4,
     fileName: "妆容.txt"
   },
