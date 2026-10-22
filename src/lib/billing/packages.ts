@@ -1,5 +1,8 @@
 export const CREDITS_PER_GENERATION = 20;
 export const PACKAGE_IMAGE_COUNT = 5;
+export const SINGLE_GENERATION_PACKAGE_AMOUNT_FEN = 1990;
+export const REFERRAL_REGISTRATIONS_PER_REWARD = 15;
+export const REFERRAL_REWARD_GENERATION_COUNT = 1;
 export const IMAGE_CREDIT_COST = CREDITS_PER_GENERATION / PACKAGE_IMAGE_COUNT;
 export const PACKAGE_CREDIT_COST = CREDITS_PER_GENERATION;
 
@@ -15,10 +18,10 @@ export const RECHARGE_PACKAGES = [
   {
     id: "single_generation",
     name: "单次生成套餐",
-    displayPrice: "￥2.9",
+    displayPrice: "￥19.9",
     displayTitle: "一次生成",
     displaySubtitle: "可生成 5 张图片",
-    amountFen: 290,
+    amountFen: SINGLE_GENERATION_PACKAGE_AMOUNT_FEN,
     generationCount: 1,
     imageCount: 5,
     creditsGranted: generationCountToCredits(1),

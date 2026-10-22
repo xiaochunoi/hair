@@ -1,5 +1,3 @@
-import type { GenerateTaskItem } from "@prisma/client";
-
 export type NormalizedErrorCode =
   | "RATE_LIMIT"
   | "TIMEOUT"
@@ -11,17 +9,45 @@ export type NormalizedErrorCode =
   | "TEMPLATE_ERROR"
   | "UNKNOWN";
 
+const retryableErrorCodes: NormalizedErrorCode[] = ["RATE_LIMIT", "TIMEOUT", "PROVIDER_5XX", "STORAGE_ERROR", "UNKNOWN"];
+const retryDelaysMinutes = [3, 5, 10, 30] as const;
+
 export function isRetryableError(code: string | null | undefined) {
-  return ["RATE_LIMIT", "PROVIDER_5XX", "STORAGE_ERROR", "UNKNOWN"].includes(code ?? "UNKNOWN");
+  return retryableErrorCodes.includes(code as NormalizedErrorCode);
 }
 
-export function nextRetryAt(attemptCount: number, now = new Date()) {
-  const delayMinutes = attemptCount <= 1 ? 0 : attemptCount === 2 ? 2 : 10;
+export function nextRetryAt(retryRound: number, now = new Date()) {
+  const delayMinutes = retryDelaysMinutes[Math.min(Math.max(0, retryRound - 1), retryDelaysMinutes.length - 1)];
   return new Date(now.getTime() + delayMinutes * 60_000);
 }
 
-export function shouldRetryTask(_task: Pick<GenerateTaskItem, "attemptCount" | "maxAttempts">, _code?: string | null) {
-  return false;
+export function getRetryDelayMinutes(retryRound: number) {
+  return retryDelaysMinutes[Math.min(Math.max(0, retryRound - 1), retryDelaysMinutes.length - 1)];
+}
+
+export type RetryableTask = {
+  attemptCount: number;
+  maxAttempts: number;
+  retryRound: number;
+};
+
+export function getNextRetryPlan(task: RetryableTask, code?: string | null, now = new Date()) {
+  if (!isRetryableError(code)) return null;
+
+  if (task.attemptCount < task.maxAttempts) {
+    return {
+      retryRound: task.retryRound,
+      nextRunAt: now,
+      delayMinutes: 0
+    };
+  }
+
+  const retryRound = task.retryRound + 1;
+  return {
+    retryRound,
+    nextRunAt: nextRetryAt(retryRound, now),
+    delayMinutes: getRetryDelayMinutes(retryRound)
+  };
 }
 
 export function classifyUnknownError(error: unknown): { code: NormalizedErrorCode; message: string } {

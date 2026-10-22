@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { REFERRAL_REGISTRATIONS_PER_REWARD } from "@/lib/billing/packages";
 import { useUploadGenerationController } from "@/app/upload/useUploadGenerationController";
-import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getVisualTaskStatus } from "@/app/upload/uploadShared";
+import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "@/app/upload/uploadShared";
 import styles from "./MobileUploadPage.module.css";
 
 function statusClass(className: string) {
@@ -83,7 +84,7 @@ export default function MobileUploadPageClient() {
         <h1>上传照片，生成<br />形象升级报告</h1>
         <p>上传大头照、半身照、全身照。系统会分析脸型五官、发型、眼镜、妆容和穿搭建议。</p>
         <div className={styles.heroStats}>
-          <span>邀请五位好友即可免费生成</span>
+          <span>邀请 {REFERRAL_REGISTRATIONS_PER_REWARD} 位新好友首次注册，即可免费生成一次</span>
         </div>
       </section>
 
@@ -191,6 +192,7 @@ export default function MobileUploadPageClient() {
                 </button>
                 {task?.stage && task.status !== "failed" ? <p>阶段：{task.stage}</p> : null}
                 {!task ? <p>{report.detail}</p> : null}
+                {task?.status === "retrying" || task?.status === "failed" ? <p className={styles.taskError}>{getUserFacingTaskError(task)}</p> : null}
                 {task?.outputExpired ? <p className={styles.taskError}>图片已超过 1 小时保留时间，无法预览或下载。</p> : null}
                 <div className={styles.taskProgressTop}>
                   <span>{progress.label}</span>

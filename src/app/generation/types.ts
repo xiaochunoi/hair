@@ -58,6 +58,7 @@ export type Task = {
   stage: string;
   attemptCount?: number;
   maxAttempts?: number;
+  nextRunAt?: string | null;
   outputUrl?: string | null;
   outputExpired?: boolean;
   assetExpiresAt?: string | null;

@@ -1,6 +1,6 @@
 import type { GenerateTaskItem, JobStatus, TaskStatus } from "@prisma/client";
 
-export function aggregateJobStatus(tasks: Pick<GenerateTaskItem, "status" | "attemptCount" | "maxAttempts">[]): {
+export function aggregateJobStatus(tasks: Pick<GenerateTaskItem, "status" | "lastErrorCode">[]): {
   status: JobStatus;
   completedTasks: number;
   failedTasks: number;
@@ -9,7 +9,7 @@ export function aggregateJobStatus(tasks: Pick<GenerateTaskItem, "status" | "att
 } {
   const completedTasks = tasks.filter((task) => task.status === "success").length;
   const failedTasks = tasks.filter((task) => task.status === "failed").length;
-  const retryableFailedTasks = tasks.filter((task) => task.status === "failed" && task.attemptCount < task.maxAttempts).length;
+  const retryableFailedTasks = tasks.filter((task) => task.status === "failed" && !["INVALID_PROMPT", "CONTENT_REJECTED", "BAD_SOURCE_IMAGE", "TEMPLATE_ERROR"].includes(task.lastErrorCode ?? "")).length;
   const activeTasks = tasks.filter((task) => ["pending", "processing", "retrying", "blocked"].includes(task.status)).length;
 
   if (tasks.length > 0 && completedTasks === tasks.length) {

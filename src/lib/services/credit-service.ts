@@ -1,6 +1,6 @@
 import { CreditLedgerType, type Prisma } from "@prisma/client";
 import { hasUnlimitedGenerations } from "@/lib/auth/privileges";
-import { CREDITS_PER_GENERATION, IMAGE_CREDIT_COST, PACKAGE_IMAGE_COUNT, creditsToGenerationCount, generationCountToCredits } from "@/lib/billing/packages";
+import { CREDITS_PER_GENERATION, IMAGE_CREDIT_COST, PACKAGE_IMAGE_COUNT, REFERRAL_REGISTRATIONS_PER_REWARD, REFERRAL_REWARD_GENERATION_COUNT, creditsToGenerationCount, generationCountToCredits } from "@/lib/billing/packages";
 import { prisma } from "@/lib/db/prisma";
 
 export class InsufficientGenerationEntitlementError extends Error {
@@ -69,8 +69,7 @@ export async function grantRechargeCredits(tx: TransactionClient, input: {
   });
 }
 
-const REFERRAL_REGISTRATIONS_PER_REWARD = 5;
-const REFERRAL_REWARD_GENERATION_COUNT = 1;
+export { REFERRAL_REGISTRATIONS_PER_REWARD, REFERRAL_REWARD_GENERATION_COUNT };
 
 export async function grantReferralRegistrationMilestoneCredits(tx: TransactionClient, input: {
   inviterUserId: string;
@@ -83,13 +82,13 @@ export async function grantReferralRegistrationMilestoneCredits(tx: TransactionC
   if (earnedMilestones <= 0) return [];
 
   const grantedRewards = [];
-  for (let milestoneIndex = 1; milestoneIndex <= earnedMilestones; milestoneIndex += 1) {
-    const existingReward = await tx.referralReward.findUnique({
-      where: { inviterUserId_milestoneIndex: { inviterUserId: input.inviterUserId, milestoneIndex } }
+  for (let milestoneNumber = 1; milestoneNumber <= earnedMilestones; milestoneNumber += 1) {
+    const milestoneInviteCount = milestoneNumber * REFERRAL_REGISTRATIONS_PER_REWARD;
+    const existingReward = await tx.referralReward.findFirst({
+      where: { inviterUserId: input.inviterUserId, milestoneInviteCount }
     });
     if (existingReward) continue;
 
-    const milestoneInviteCount = milestoneIndex * REFERRAL_REGISTRATIONS_PER_REWARD;
     const thresholdInvitee = await tx.sessionUser.findFirst({
       where: { referredByUserId: input.inviterUserId },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -97,14 +96,14 @@ export async function grantReferralRegistrationMilestoneCredits(tx: TransactionC
       select: { id: true }
     });
     const credits = generationCountToCredits(REFERRAL_REWARD_GENERATION_COUNT);
-    const idempotencyKey = `referral_reward:registration:${input.inviterUserId}:${milestoneIndex}`;
+    const idempotencyKey = `referral_reward:registration:${input.inviterUserId}:${milestoneInviteCount}`;
 
     const reward = await tx.referralReward.create({
       data: {
         inviterUserId: input.inviterUserId,
         inviteeUserId: thresholdInvitee?.id ?? input.inviteeUserId,
         rechargeOrderId: null,
-        milestoneIndex,
+        milestoneIndex: milestoneNumber,
         milestoneInviteCount,
         creditsGranted: credits,
         generationCount: REFERRAL_REWARD_GENERATION_COUNT
@@ -136,7 +135,7 @@ export async function grantReferralRegistrationMilestoneCredits(tx: TransactionC
           source: "referral-registration-milestone",
           inviteeUserId: input.inviteeUserId,
           thresholdInviteeUserId: thresholdInvitee?.id ?? input.inviteeUserId,
-          milestoneIndex,
+          milestoneIndex: milestoneNumber,
           milestoneInviteCount,
           invitedCount,
           registrationsPerReward: REFERRAL_REGISTRATIONS_PER_REWARD,

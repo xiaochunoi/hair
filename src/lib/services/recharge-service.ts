@@ -9,8 +9,7 @@ import {
   isAlipayPaidStatus,
   parseRechargeOrderIdFromOutTradeNo,
   queryAlipayTrade,
-  type AlipayPrecreatePayment,
-  type AlipayTradeQueryResult
+  type AlipayPrecreatePayment
 } from "@/lib/payment/alipay";
 import { grantRechargeCredits } from "@/lib/services/credit-service";
 
@@ -121,6 +120,12 @@ export async function completeAlipayRechargePayment(input: {
     const order = await tx.rechargeOrder.findUnique({ where: { id: rechargeOrderId } });
     if (!order) throw new Error("充值订单不存在");
     if (order.provider !== getAlipayProvider()) throw new Error("充值订单支付渠道不匹配");
+    if (order.status !== RechargeOrderStatus.created && order.status !== RechargeOrderStatus.paid) {
+      throw new Error("充值订单状态不可支付");
+    }
+    if (order.status === RechargeOrderStatus.created) {
+      assertOrderMatchesCurrentPackage(order);
+    }
     if (input.totalAmount === undefined || input.totalAmount === null) throw new Error("支付宝回调金额缺失");
     if (alipayAmountToFen(input.totalAmount) !== order.amountFen) throw new Error("支付宝支付金额不匹配");
 

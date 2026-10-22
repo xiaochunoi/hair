@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { REFERRAL_REGISTRATIONS_PER_REWARD, SINGLE_GENERATION_PACKAGE_AMOUNT_FEN } from "@/lib/billing/packages";
 import { useUploadGenerationController } from "./useUploadGenerationController";
-import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getVisualTaskStatus } from "./uploadShared";
+import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "./uploadShared";
 
 type UploadPageClientProps = {
   homeHref?: string;
@@ -134,12 +135,12 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
           <div>
             <small>套餐权益</small>
             <h3>不是简单修图，是帮你找到“哪里该变好看”。</h3>
-            <div className="price"><b>¥2.9</b><span>/ 一次生成 / 可生成 5 张图片</span></div>
+            <div className="price"><b>¥{(SINGLE_GENERATION_PACKAGE_AMOUNT_FEN / 100).toFixed(1)}</b><span>/ 一次生成 / 可生成 5 张图片</span></div>
           </div>
 
           <ul className="pain-list">
-            <li><i>✓</i><span>2.9 元即可生成 1 次完整形象报告，包含 5 张高清图片。</span></li>
-            <li><i>✓</i><span>分享邀请链接给好友，每 5 位好友注册后你可免费获得 1 次生成。</span></li>
+            <li><i>✓</i><span>{(SINGLE_GENERATION_PACKAGE_AMOUNT_FEN / 100).toFixed(1)} 元即可生成 1 次完整形象报告，包含 5 张高清图片。</span></li>
+            <li><i>✓</i><span>分享邀请链接，每 {REFERRAL_REGISTRATIONS_PER_REWARD} 位新好友首次注册后可免费获得 1 次生成。</span></li>
             <li><i>✓</i><span>购买后直接回到生成台，按完整 5 张报告出图。</span></li>
           </ul>
 
@@ -212,7 +213,8 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                   <h4>{task?.taskName ?? report.taskTitle}</h4>
                   {task?.stage && task.status !== "failed" ? <p>{`阶段：${task.stage}`}</p> : null}
                   {!task && report.detail ? <p>{report.detail}</p> : null}
-                  {task?.outputExpired ? <p className="task-error">图片已超过 1 小时保留时间，无法预览或下载。</p> : null}
+                  {task?.status === "retrying" || task?.status === "failed" ? <p className="task-error">{getUserFacingTaskError(task)}</p> : null}
+                {task?.outputExpired ? <p className="task-error">图片已超过 1 小时保留时间，无法预览或下载。</p> : null}
                   {task?.outputUrl ? <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : null}
                   {task && canRetryTask(task) ? (
                     <button

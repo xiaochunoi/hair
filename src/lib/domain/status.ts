@@ -1,3 +1,5 @@
+import { SINGLE_GENERATION_PACKAGE_AMOUNT_FEN } from "@/lib/billing/packages";
+
 export const SOURCE_PHOTO_KINDS = ["source_headshot", "source_half_body", "source_full_body"] as const;
 export type SourcePhotoKind = (typeof SOURCE_PHOTO_KINDS)[number];
 
@@ -44,5 +46,5 @@ export const REPORT_TASKS = [
   }
 ] as const;
 
-export const PACKAGE_AMOUNT_FEN = 290;
+export const PACKAGE_AMOUNT_FEN = SINGLE_GENERATION_PACKAGE_AMOUNT_FEN;
 export const PACKAGE_ALREADY_COMPLETED = "PACKAGE_ALREADY_COMPLETED";

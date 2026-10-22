@@ -82,20 +82,18 @@ export function getMemoryJobStatus(job: JobDetail) {
 export function isRetryableTask(task: Task | undefined) {
   return Boolean(
     task?.status === "failed" &&
-    typeof task.attemptCount === "number" &&
-    typeof task.maxAttempts === "number" &&
-    task.attemptCount < task.maxAttempts
+    !["INVALID_PROMPT", "CONTENT_REJECTED", "BAD_SOURCE_IMAGE", "TEMPLATE_ERROR"].includes(task.lastErrorCode ?? "")
   );
 }
 
 export function getUserFacingTaskError(task: Task) {
   const retryable = isRetryableTask(task);
-  if (task.lastErrorCode === "RETRY_LIMIT_REACHED" || (task.status === "failed" && !retryable)) return "该图片已达到最大重试次数，请重新生成整份报告。";
-  if (task.lastErrorCode === "TIMEOUT") return retryable ? "本张生成超时，可点击重试。" : "本张生成超时，请重新生成整份报告。";
-  if (task.status === "retrying") return "已提交重试，正在等待生成。";
-  if (task.status === "failed") return retryable ? "本张生成失败，可点击重试。" : "本张生成失败，请重新生成整份报告。";
+  if (task.status === "retrying" && task.nextRunAt) return `服务暂时繁忙，系统将在 ${formatDateTime(task.nextRunAt)} 自动重试。您可关闭页面，稍后回来查看。`;
+  if (task.lastErrorCode === "TIMEOUT") return retryable ? "本张生成超时，系统将自动重试。" : "本张生成超时，请联系客服处理。";
+  if (task.status === "retrying") return "已安排自动重试，正在等待生成。";
+  if (task.status === "failed") return retryable ? "本张生成暂时失败，可点击重试立即再试。" : "本张图片暂时无法生成，请联系客服处理。";
   if (task.stage === "model_request_failed") return "正在生成中，请稍后查看结果。";
-  return task.lastErrorMessage ?? "生成暂时中断，请重新生成整份报告。";
+  return task.lastErrorMessage ?? "生成暂时中断，系统将自动继续处理。";
 }
 
 export function getReportFileName(task: Task) {
@@ -110,7 +108,7 @@ export function getVisualTaskStatus(task: Task | undefined, isGeneratingJob: boo
   if (!task) return { className: "pending", label: "等待中" };
   if (task.status === "blocked") return { className: "pending", label: "等待前置" };
   if (task.status === "pending") return { className: "pending", label: "队列中" };
-  if (task.status === "retrying") return { className: "pending", label: "等待重试" };
+  if (task?.status === "retrying") return { className: "pending", label: task.nextRunAt ? "等待自动重试" : "自动重试中" };
   if (task.status === "processing") return { className: "running", label: "生成中" };
   if (isGeneratingJob) return { className: "running", label: "生成中" };
   return { className: "pending", label: "等待中" };
@@ -183,7 +181,7 @@ export function isVisuallyAdvancingTask(task?: Task) {
 }
 
 export function getGeneratingProgressLabel(percent: number, task?: Task) {
-  if (task?.status === "retrying") return "重试生成中";
+  if (task?.status === "retrying") return "系统已安排自动重试，请稍后查看结果。";
   if (percent < 18) return "排队准备中";
   if (percent < 42) return "分析照片中";
   if (percent < 68) return "AI 生成中";
@@ -203,7 +201,7 @@ export function getBackendTaskProgress(task?: Task) {
   if (task.status === "success") return { percent: 100, label: "生成完成" };
   if (task.status === "failed") return { percent: 100, label: task.lastErrorCode === "TIMEOUT" ? "已停止" : "生成失败" };
   if (task.status === "blocked") return { percent: 12, label: "等待前置报告" };
-  if (task.status === "retrying") return { percent: 8, label: "等待重试" };
+  if (task.status === "retrying") return { percent: 8, label: task.nextRunAt ? "等待系统自动重试" : "自动重试中" };
   if (task.status === "pending") return { percent: 8, label: "队列中" };
 
   const stageProgress: Record<string, { percent: number; label: string }> = {

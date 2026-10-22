@@ -2,7 +2,7 @@ import { AssetKind, AssetStatus, JobStatus, TaskStage, TaskStatus, type Asset, t
 import { prisma } from "@/lib/db/prisma";
 import { areDependenciesSatisfied, getBlockingDependencies } from "@/lib/domain/dependencies";
 import { canRunTask } from "@/lib/domain/task-state-machine";
-import { classifyUnknownError, nextRetryAt, shouldRetryTask } from "@/lib/domain/retry-policy";
+import { classifyUnknownError, getNextRetryPlan } from "@/lib/domain/retry-policy";
 import { buildMockPng, buildRenderedPrompt, selectSourceAssetIdsForTask } from "@/lib/generation/prompt";
 import { generateReportImage } from "@/lib/generation/openai-image-provider";
 import { captureTaskCredits } from "@/lib/services/credit-service";
@@ -16,7 +16,6 @@ const defaultTaskTimeoutMs = 5 * 60_000;
 const lockBufferMs = 60_000;
 
 export async function runDueTasks(limit = 5, userId?: string, concurrency = Number(process.env.WORKER_CONCURRENCY ?? 1), jobId?: string) {
-  const config = getTaskRuntimeConfig();
   await finalizeExpiredGenerationTasks({ userId, jobId });
 
   const dueTasks = await prisma.generateTaskItem.findMany({
@@ -67,11 +66,15 @@ export async function finalizeExpiredGenerationTasks(input: { jobId?: string; us
       ...(input.jobId ? { jobId: input.jobId } : {}),
       job: { userId: input.userId ? input.userId : { not: null } }
     },
-    select: { id: true, jobId: true, status: true, attemptCount: true }
+    select: { id: true, jobId: true, status: true, attemptCount: true, maxAttempts: true }
   });
 
   const touchedJobIds = new Set<string>();
   for (const task of expiredTasks) {
+    const retryPlan = getNextRetryPlan({ ...task, retryRound: await getRetryRound(task.id) }, "TIMEOUT", now);
+    const timeoutMessage = retryPlan?.delayMinutes
+      ? `${config.timeoutStoppedMessage}。服务暂时繁忙，将在 ${retryPlan.delayMinutes} 分钟后自动重试。`
+      : config.timeoutStoppedMessage;
     const updated = await prisma.generateTaskItem.updateMany({
       where: {
         id: task.id,
@@ -79,11 +82,16 @@ export async function finalizeExpiredGenerationTasks(input: { jobId?: string; us
         outputAssetId: null
       },
       data: {
-        status: TaskStatus.failed,
+        status: retryPlan ? TaskStatus.retrying : TaskStatus.failed,
         stage: TaskStage.model_request_failed,
-        nextRunAt: null,
+        ...(retryPlan
+          ? {
+              nextRunAt: retryPlan.nextRunAt,
+              attemptCount: task.attemptCount >= task.maxAttempts ? 0 : undefined
+            }
+          : { nextRunAt: null }),
         lastErrorCode: "TIMEOUT",
-        lastErrorMessage: config.timeoutStoppedMessage,
+        lastErrorMessage: timeoutMessage,
         lastErrorAt: now,
         lockedBy: null,
         lockedAt: null,
@@ -97,18 +105,24 @@ export async function finalizeExpiredGenerationTasks(input: { jobId?: string; us
       data: {
         taskId: task.id,
         fromStatus: String(task.status),
-        toStatus: "failed",
+        toStatus: retryPlan ? "retrying" : "failed",
         attemptNo: task.attemptCount,
         reasonCode: "TIMEOUT",
-        reasonMessage: config.timeoutStoppedMessage
+        reasonMessage: timeoutMessage
       }
     });
     await prisma.taskEvent.create({
       data: {
         jobId: task.jobId,
         taskId: task.id,
-        type: "failed",
-        payloadJson: { code: "TIMEOUT", message: config.timeoutStoppedMessage, source: "deadline-finalizer" }
+        type: retryPlan ? "retry_scheduled" : "failed",
+        payloadJson: {
+          code: "TIMEOUT",
+          message: timeoutMessage,
+          source: "deadline-finalizer",
+          retryRound: retryPlan?.retryRound ?? null,
+          nextRunAt: retryPlan?.nextRunAt.toISOString() ?? null
+        }
       }
     });
   }
@@ -254,19 +268,30 @@ export async function runTask(taskId: string, userId?: string) {
       return prisma.generateTaskItem.findUnique({ where: { id: taskId } });
     }
 
-    const latest = await prisma.generateTaskItem.findUniqueOrThrow({ where: { id: task.id } });
+    const latest = await prisma.generateTaskItem.findUniqueOrThrow({
+      where: { id: task.id },
+      select: { attemptCount: true, maxAttempts: true }
+    });
     const classified = classifyUnknownError(error);
+    const retryPlan = getNextRetryPlan({ ...latest, retryRound: await getRetryRound(task.id) }, classified.code);
     await prisma.taskEvent.create({ data: { jobId: task.jobId, taskId: task.id, type: "provider_failed", payloadJson: classified } });
-    const retry = shouldRetryTask(latest, classified.code);
     const lastErrorMessage = classified.code === "TIMEOUT" ? config.timeoutStoppedMessage : classified.message;
+    const retryMessage = retryPlan?.delayMinutes
+      ? `${lastErrorMessage}。服务暂时繁忙，将在 ${retryPlan.delayMinutes} 分钟后自动重试。`
+      : lastErrorMessage;
     await prisma.generateTaskItem.update({
       where: { id: task.id },
       data: {
-        status: retry ? TaskStatus.retrying : TaskStatus.failed,
+        status: retryPlan ? TaskStatus.retrying : TaskStatus.failed,
         stage: classified.code === "TEMPLATE_ERROR" ? TaskStage.template_load_failed : TaskStage.model_request_failed,
-        nextRunAt: retry ? nextRetryAt(latest.attemptCount) : null,
+        ...(retryPlan
+          ? {
+              nextRunAt: retryPlan.nextRunAt,
+              attemptCount: latest.attemptCount >= latest.maxAttempts ? 0 : undefined
+            }
+          : { nextRunAt: null }),
         lastErrorCode: classified.code,
-        lastErrorMessage,
+        lastErrorMessage: retryMessage,
         lastErrorAt: new Date(),
         lockedBy: null,
         lockedAt: null,
@@ -277,19 +302,34 @@ export async function runTask(taskId: string, userId?: string) {
       data: {
         taskId: task.id,
         fromStatus: String(task.status),
-        toStatus: retry ? "retrying" : "failed",
+        toStatus: retryPlan ? "retrying" : "failed",
         attemptNo: latest.attemptCount,
         reasonCode: classified.code,
-        reasonMessage: lastErrorMessage
+        reasonMessage: retryMessage
       }
     });
     await prisma.taskEvent.create({
-      data: { jobId: task.jobId, taskId: task.id, type: retry ? "retry_scheduled" : "failed", payloadJson: { ...classified, message: lastErrorMessage } }
+      data: {
+        jobId: task.jobId,
+        taskId: task.id,
+        type: retryPlan ? "retry_scheduled" : "failed",
+        payloadJson: { ...classified, message: retryMessage, retryRound: retryPlan?.retryRound ?? null, nextRunAt: retryPlan?.nextRunAt.toISOString() ?? null }
+      }
     });
     await refreshJobProgress(task.jobId);
   }
 
   return prisma.generateTaskItem.findUnique({ where: { id: taskId } });
+}
+
+async function getRetryRound(taskId: string) {
+  return prisma.generationRetryLog.count({
+    where: {
+      taskId,
+      toStatus: "retrying",
+      attemptNo: { gte: 3 }
+    }
+  });
 }
 
 async function loadAssetsInOrder(assetIds: string[], userId: string) {
@@ -307,7 +347,6 @@ async function claimTask(task: Pick<GenerateTaskItem, "id" | "status" | "attempt
     where: {
       id: task.id,
       status: { in: [TaskStatus.pending, TaskStatus.retrying] },
-      ...(task.status === TaskStatus.retrying ? { attemptCount: { lt: task.maxAttempts } } : {}),
       OR: [{ nextRunAt: null }, { nextRunAt: { lte: now } }],
       AND: [{ OR: [{ lockExpiresAt: null }, { lockExpiresAt: { lte: now } }] }],
       ...(userId ? { job: { userId, status: { not: JobStatus.closed } } } : { job: { status: { not: JobStatus.closed } } })
@@ -338,7 +377,7 @@ function getTaskRuntimeConfig() {
   return {
     taskTimeoutMs,
     taskLockMs: taskTimeoutMs + lockBufferMs,
-    timeoutStoppedMessage: `单张超过 ${timeoutMinutes} 分钟未出图，已停止。本张权益已退回，可点击重试。`
+    timeoutStoppedMessage: `单张超过 ${timeoutMinutes} 分钟未出图，已停止本次调用，系统将自动继续尝试。`
   };
 }
 
@@ -395,7 +434,7 @@ async function markTaskSkippedAfterJobClosed(taskId: string) {
       lockedAt: null,
       lockExpiresAt: null,
       lastErrorCode: "JOB_INVALIDATED",
-      lastErrorMessage: "页面已离开，本次生成已失效",
+      lastErrorMessage: "任务已由用户主动取消",
       lastErrorAt: new Date()
     }
   });

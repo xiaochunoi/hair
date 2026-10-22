@@ -20,13 +20,12 @@ export function assertCanTransition(from: TaskStatus, to: TaskStatus) {
   }
 }
 
-export function canRetryTask(task: Pick<GenerateTaskItem, "status" | "attemptCount" | "maxAttempts">) {
-  return task.status === "failed" && task.attemptCount < task.maxAttempts;
+export function canRetryTask(task: Pick<GenerateTaskItem, "status" | "lastErrorCode">) {
+  return task.status === "failed" && !["INVALID_PROMPT", "CONTENT_REJECTED", "BAD_SOURCE_IMAGE", "TEMPLATE_ERROR"].includes(task.lastErrorCode ?? "");
 }
 
-export function canRunTask(task: Pick<GenerateTaskItem, "status" | "nextRunAt" | "lockExpiresAt" | "attemptCount" | "maxAttempts">, now = new Date()) {
+export function canRunTask(task: Pick<GenerateTaskItem, "status" | "nextRunAt" | "lockExpiresAt">, now = new Date()) {
   if (!["pending", "retrying"].includes(task.status)) return false;
-  if (task.status === "retrying" && task.attemptCount >= task.maxAttempts) return false;
   if (task.nextRunAt && task.nextRunAt > now) return false;
   if (task.lockExpiresAt && task.lockExpiresAt > now) return false;
   return true;

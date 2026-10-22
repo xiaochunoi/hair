@@ -230,7 +230,7 @@ model ReferralReward {
   generationCount      Int
   createdAt            DateTime       @default(now())
 
-  @@unique([inviterUserId, milestoneIndex])
+  @@unique([inviterUserId, milestoneInviteCount])
   @@index([inviterUserId])
   @@index([inviteeUserId])
   @@index([inviterUserId, inviteeUserId])
@@ -429,6 +429,9 @@ model GenerationRetryLog {
   reasonCode    String?
   reasonMessage String?
   createdAt     DateTime         @default(now())
+
+  @@index([taskId])
+  @@index([taskId, toStatus, attemptNo])
 }
 
 model TaskEvent {

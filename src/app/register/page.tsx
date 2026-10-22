@@ -1,5 +1,6 @@
 "use client";
 
+import { REFERRAL_REGISTRATIONS_PER_REWARD } from "@/lib/billing/packages";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
@@ -94,7 +95,7 @@ function RegisterForm() {
       <section className="auth-card panel">
         <p className="mini-badge">创建账号</p>
         <h1>注册形象报告生成台</h1>
-        {referralCode ? <p className="inline-message success">已识别好友邀请，注册成功后将计入邀请人的奖励进度；每 5 位好友注册可奖励 1 次生成。</p> : null}
+        {referralCode ? <p className="inline-message success">已识别好友邀请。你必须是首次注册用户，注册成功后才会计入邀请人的奖励进度；每 {REFERRAL_REGISTRATIONS_PER_REWARD} 位新好友注册可奖励 1 次生成。</p> : null}
 
         <form className="auth-form" onSubmit={submitVerification}>
           <label className="form-row">

@@ -252,7 +252,7 @@ export async function refreshJobProgress(jobId: string) {
 }
 
 export async function invalidateGenerationJob(input: { jobId: string; userId: string; reason?: string }) {
-  const reason = input.reason ?? "页面已离开，本次生成已失效";
+  const reason = input.reason ?? "用户主动取消本次生成";
   const now = new Date();
 
   const job = await prisma.generateJob.findFirst({
@@ -297,7 +297,7 @@ export async function invalidateGenerationJob(input: { jobId: string; userId: st
       data: {
         jobId: job.id,
         type: "skipped",
-        payloadJson: { reason, source: "page-leave" }
+        payloadJson: { reason, source: "user-cancelled" }
       }
     });
   });
@@ -319,7 +319,7 @@ export async function invalidateActiveGenerationJobsForUser(input: { userId: str
     await invalidateGenerationJob({
       jobId: job.id,
       userId: input.userId,
-      reason: input.reason ?? "用户退出登录，本次生成已失效"
+      reason: input.reason ?? "用户主动取消本次生成"
     });
   }
 

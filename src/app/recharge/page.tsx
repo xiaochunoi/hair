@@ -16,6 +16,9 @@ type User = {
   availableGenerations?: number;
   partialCredits?: number;
   invitedCount?: number;
+  referralRegistrationsPerReward?: number;
+  referralsUntilNextReward?: number;
+  referralRewardsEarned?: number;
 };
 type RechargePackage = {
   id: string;
@@ -56,7 +59,7 @@ type PackageDetail = {
 const PACKAGE_DETAILS: Record<string, PackageDetail> = {
   single_generation: {
     icon: "⚡",
-    average: "￥2.9 / 次",
+    average: "￥19.9 / 次",
     button: "购买一次生成",
     perks: ["1 次完整生成", "5 张高清参考图", "支付后次数立即到账"]
   }
@@ -104,6 +107,9 @@ export default function RechargePage() {
     };
   }, [selectedOrder?.id, selectedPayment?.provider]);
 
+  const referralRegistrationsPerReward = user?.referralRegistrationsPerReward ?? 15;
+  const referralsUntilNextReward = user?.referralsUntilNextReward ?? referralRegistrationsPerReward;
+  const referralProgress = (user?.invitedCount ?? 0) % referralRegistrationsPerReward;
   const referralLink = user?.referralCode && origin
     ? `${origin}/register?ref=${encodeURIComponent(user.referralCode)}`
     : "";
@@ -283,8 +289,8 @@ export default function RechargePage() {
           <div className="referral-main">
             <div>
               <p className="mini-badge">邀请好友</p>
-              <h2>每邀请 <strong>5</strong> 位好友注册，自己免费生成一次</h2>
-              <p>好友通过你的链接完成注册后会计入邀请进度；每满 5 位注册好友，你将获得 1 次免费生成奖励（5 张图片）。</p>
+              <h2>每邀请 <strong>{referralRegistrationsPerReward}</strong> 位新好友注册，自己免费生成一次</h2>
+              <p>好友必须首次通过你的链接完成注册才会计入进度；已注册过或已被他人邀请过的账号不会重复计入。每满 {referralRegistrationsPerReward} 位新好友，你将获得 1 次免费生成奖励（5 张图片）。</p>
             </div>
           </div>
           <div className="referral-copy">
@@ -297,6 +303,9 @@ export default function RechargePage() {
           </div>
           <div className="referral-stats" aria-label="邀请奖励统计">
             <p><span>已邀请人数</span><strong>{user.invitedCount ?? 0}</strong></p>
+            <p><span>本轮邀请进度</span><strong>{referralProgress} / {referralRegistrationsPerReward}</strong></p>
+            <p><span>距下次奖励</span><strong>{referralsUntilNextReward} 人</strong></p>
+            <p><span>已获免费次数</span><strong>{user.referralRewardsEarned ?? 0}</strong></p>
             <p><span>可用次数</span><strong>{user.unlimitedGenerations ? "无限" : user.availableGenerations ?? 0}</strong></p>
           </div>
         </section>

@@ -75,7 +75,7 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
       activeJobIdRef.current = data.job.id;
       activeJobTerminalRef.current = isTerminalJob(data.job);
       invalidatedJobIdsRef.current.delete(data.job.id);
-      setMessage("正在连续生成 5 张报告图。生成过程中请勿刷新、关闭页面、退出登录或离开本站；如果部分图片失败，可点击失败卡片上的“重试”继续生成。");
+      setMessage("正在连续生成 5 张报告图。任务会在云端持续处理，您可随时关闭页面或退出登录，稍后回来查看结果。遇到服务繁忙时系统会自动重试。");
       setLoading(false);
       void runJobPollingLoop(data.job.id);
     } catch (error) {
@@ -221,7 +221,7 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     }
 
     setGenerationState("running");
-    setMessage("正在继续生成报告图，请勿刷新、关闭页面、退出登录或离开本站。");
+    setMessage("报告任务正在云端继续生成。您可关闭页面或退出登录，稍后回来查看已生成图片和处理进度。");
     void runJobPollingLoop(nextJob.id);
   }
 
@@ -285,8 +285,8 @@ export function useGeneration() {
 function getPartialFailureMessage(job: JobDetail) {
   const failed = job.failedTasks;
   const completed = job.completedTasks;
-  if (job.retryableFailedTasks && job.retryableFailedTasks > 0) return `已生成 ${completed} 张，${failed} 张未成功。可点击失败卡片上的“重试”继续生成。`;
-  return `已生成 ${completed} 张，${failed} 张未成功。请重新生成整份报告。`;
+  if (job.retryableFailedTasks && job.retryableFailedTasks > 0) return `已生成 ${completed} 张，${failed} 张暂未成功。可点击失败卡片立即重试，或稍后再查看。`;
+  return `已生成 ${completed} 张，${failed} 张暂时无法生成，已保留已完成图片和未使用权益。`;
 }
 
 function isTerminalJob(job: JobDetail) {

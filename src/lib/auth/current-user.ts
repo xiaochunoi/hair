@@ -3,6 +3,7 @@ import { hashSessionToken, readSessionToken } from "@/lib/auth/session";
 import { hasUnlimitedGenerations, isSuperAdmin } from "@/lib/auth/privileges";
 import { CREDITS_PER_GENERATION, creditsToGenerationCount } from "@/lib/billing/packages";
 import { ensureUserReferralCode } from "@/lib/auth/referral-code";
+import { REFERRAL_REGISTRATIONS_PER_REWARD } from "@/lib/services/credit-service";
 
 export async function getCurrentUser() {
   const token = await readSessionToken();
@@ -65,11 +66,18 @@ export function publicUser(user: {
   role?: string | null;
   unlimitedGenerations?: boolean | null;
   referralCode?: string | null;
-  referredUsers?: unknown[];
+  referralStats?: {
+    invitedCount: number;
+    referralRewardsEarned: number;
+    rewardedReferralCount: number;
+  };
   creditAccount?: { availableCredits: number; reservedCredits: number } | null;
 }) {
   const availableCredits = user.creditAccount?.availableCredits ?? 0;
   const reservedCredits = user.creditAccount?.reservedCredits ?? 0;
+  const invitedCount = user.referralStats?.invitedCount ?? 0;
+  const rewardedReferralCount = user.referralStats?.rewardedReferralCount ?? 0;
+  const referralsUntilNextReward = REFERRAL_REGISTRATIONS_PER_REWARD - (invitedCount % REFERRAL_REGISTRATIONS_PER_REWARD);
   return {
     id: user.id,
     email: user.email ?? "",
@@ -77,7 +85,11 @@ export function publicUser(user: {
     unlimitedGenerations: hasUnlimitedGenerations(user),
     isSuperAdmin: isSuperAdmin(user),
     referralCode: user.referralCode ?? null,
-    invitedCount: user.referredUsers?.length ?? 0,
+    invitedCount,
+    referralRegistrationsPerReward: REFERRAL_REGISTRATIONS_PER_REWARD,
+    rewardedReferralCount,
+    referralsUntilNextReward,
+    referralRewardsEarned: user.referralStats?.referralRewardsEarned ?? 0,
     availableCredits,
     reservedCredits,
     availableGenerations: creditsToGenerationCount(availableCredits),

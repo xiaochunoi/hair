@@ -68,7 +68,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     [photoSlots]
   );
   const sortedTasks = useMemo(() => [...(activeJob?.tasks ?? [])].sort((a, b) => a.imageNo - b.imageNo), [activeJob?.tasks]);
-  const uploadLockedMessage = "报告正在生成中，请勿刷新、关闭页面、退出登录或离开本站。";
+  const uploadLockedMessage = "报告任务正在云端处理，当前不能更换照片；您可以关闭页面，稍后回来查看结果。";
   const taskProgressList = reportTemplates.map((_, index) => getDisplayTaskProgress({
     task: sortedTasks[index],
     index,

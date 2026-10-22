@@ -14,18 +14,19 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
     const task = await prisma.generateTaskItem.findUnique({ where: { id: taskId }, include: { job: { include: { order: true } } } });
     if (!task || task.job.userId !== user.id) return jsonError("子任务不存在", 404, "TASK_NOT_FOUND");
     if (task.status === "success") return jsonError("该图片已生成成功，无需重试", 409, "TASK_ALREADY_SUCCESS");
-    if (task.status !== "failed") return jsonError("该图片正在生成或等待生成，暂不能重试", 409, "TASK_NOT_RETRYABLE");
-    if (!canRetryTask(task)) return jsonError("该图片已达到最大重试次数，请重新生成整份报告。", 409, "TASK_RETRY_LIMIT_REACHED");
+    if (task.status !== "failed") return jsonError("该图片正在生成或等待自动重试，暂不能手动重试", 409, "TASK_NOT_RETRYABLE");
+    if (!canRetryTask(task)) return jsonError("该图片无法自动恢复，请联系客户支持处理。", 409, "TASK_RETRY_NOT_SUPPORTED");
 
     await reserveRetryTaskCredits({ userId: user.id, orderId: task.orderId, taskId: task.id, credits: task.creditCost });
 
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.generateTaskItem.updateMany({
-        where: { id: taskId, status: "failed", attemptCount: { lt: task.maxAttempts } },
+        where: { id: taskId, status: "failed" },
         data: {
           status: "retrying",
           stage: "not_started",
           nextRunAt: new Date(),
+          attemptCount: 0,
           lastErrorCode: null,
           lastErrorMessage: null,
           lastErrorAt: null,
