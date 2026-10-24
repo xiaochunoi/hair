@@ -68,7 +68,7 @@ export default function AdminPage() {
       const response = await fetch("/api/auth/me");
       const data: { user: CurrentUser | null } = await response.json();
       if (!data.user) {
-        router.push("/login?next=/admin");
+        router.push("/login?next=/upload");
         return;
       }
       setCurrentUser(data.user);

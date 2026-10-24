@@ -1,11 +1,11 @@
 "use client";
 
-import { safeInternalPath } from "@/lib/navigation";
+import { postAuthPath, safeInternalPath } from "@/lib/navigation";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 
-type AuthResponse = { user?: { id: string; email: string } | null; message?: string };
+type AuthResponse = { user?: { id: string; email: string; isSuperAdmin?: boolean } | null; message?: string };
 type SendCodeResponse = { ok?: boolean; expiresAt?: string; resendCooldownSeconds?: number; message?: string };
 type ResetResponse = { ok?: boolean; message?: string };
 type LoginMode = "login" | "forgotEmail" | "resetPassword";
@@ -58,7 +58,7 @@ function LoginForm() {
       });
       const data: AuthResponse = await response.json();
       if (!response.ok) throw new Error(data.message ?? "登录失败");
-      router.push(next);
+      router.push(postAuthPath(next, data.user?.isSuperAdmin));
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "登录失败");
