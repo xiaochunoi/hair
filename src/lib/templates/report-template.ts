@@ -19,7 +19,7 @@ const promptTemplateByTaskType: Record<
 > = {
   face_base_analysis: {
     templateId: "face_body_prompt",
-    templateName: "五官和身材美学分析图",
+    templateName: "五官美学分析图",
     imageNo: 1,
     fileName: "五官和身材.txt"
   },

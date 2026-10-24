@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { REFERRAL_REGISTRATIONS_PER_REWARD, SINGLE_GENERATION_PACKAGE_AMOUNT_FEN, SINGLE_GENERATION_PACKAGE_GENERATION_COUNT, SINGLE_GENERATION_PACKAGE_IMAGE_COUNT } from "@/lib/billing/packages";
 import { useUploadGenerationController } from "./useUploadGenerationController";
 import QuickRechargeButton from "@/app/recharge/QuickRechargeButton";
-import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "./uploadShared";
+import { formatDateTime, getDisplayTaskName, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "./uploadShared";
 
 type UploadPageClientProps = {
   homeHref?: string;
@@ -213,7 +213,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
               <article className={`task-card${isActive ? " active" : ""}`} key={report.taskTitle}>
                 <button className="task-num" type="button" onClick={() => setActiveReportIndex(index)}>{String(index + 1).padStart(2, "0")}</button>
                 <div className="task-main">
-                  <h4>{task?.taskName ?? report.taskTitle}</h4>
+                  <h4>{task ? getDisplayTaskName(task) : report.taskTitle}</h4>
                   {task?.stage && task.status !== "failed" ? <p>{`阶段：${task.stage}`}</p> : null}
                   {!task && report.detail ? <p>{report.detail}</p> : null}
                   {task?.status === "retrying" || task?.status === "failed" ? <p className="task-error">{getUserFacingTaskError(task)}</p> : null}
@@ -233,7 +233,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                 <div
                   className={`task-progress ${status.className}${progress.showProgress ? "" : " no-progress"}`}
                   role={progress.showProgress ? "progressbar" : undefined}
-                  aria-label={progress.showProgress ? `${task?.taskName ?? report.taskTitle}生成进度` : undefined}
+                  aria-label={progress.showProgress ? `${task ? getDisplayTaskName(task) : report.taskTitle}生成进度` : undefined}
                   aria-valuemin={progress.showProgress ? 0 : undefined}
                   aria-valuemax={progress.showProgress ? 100 : undefined}
                   aria-valuenow={progress.showProgress ? progress.percent : undefined}
@@ -286,7 +286,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                 >
                   <img src={task.outputUrl} alt={`生成报告图 ${task.imageNo}`} />
                   <span>{String(task.imageNo).padStart(2, "0")}</span>
-                  <strong>{task.taskName}</strong>
+                  <strong>{getDisplayTaskName(task)}</strong>
                   {task.assetExpiresAt ? <small>{getTaskExpiryLabel(task, now)}</small> : null}
                 </button>
               );
@@ -351,7 +351,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                           )}
                           <div className="memory-card-body">
                             <span>{String(task.imageNo).padStart(2, "0")}</span>
-                            <strong>{task.taskName}</strong>
+                            <strong>{getDisplayTaskName(task)}</strong>
                             <small>{expiryLabel || "生成图片仅保留 1 小时"}</small>
                             {task.outputUrl ? (
                               <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button>

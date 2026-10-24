@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { REFERRAL_REGISTRATIONS_PER_REWARD } from "@/lib/billing/packages";
 import { useUploadGenerationController } from "@/app/upload/useUploadGenerationController";
-import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "@/app/upload/uploadShared";
+import { formatDateTime, getDisplayTaskName, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "@/app/upload/uploadShared";
 import styles from "./MobileUploadPage.module.css";
 
 function statusClass(className: string) {
@@ -190,7 +190,7 @@ export default function MobileUploadPageClient() {
               <article className={`${styles.taskCard} ${isActive ? styles.activeTask : ""}`} key={report.taskTitle}>
                 <button className={styles.taskTitle} type="button" onClick={() => setActiveReportIndex(index)}>
                   <span>{String(index + 1).padStart(2, "0")}</span>
-                  <strong>{task?.taskName ?? report.taskTitle}</strong>
+                  <strong>{task ? getDisplayTaskName(task) : report.taskTitle}</strong>
                   <em className={`${styles.status} ${statusClass(status.className)}`}>{status.label}</em>
                 </button>
                 {task?.stage && task.status !== "failed" ? <p>阶段：{task.stage}</p> : null}
@@ -255,7 +255,7 @@ export default function MobileUploadPageClient() {
                 >
                   <img src={task.outputUrl} alt={`生成报告图 ${task.imageNo}`} />
                   <span>{String(task.imageNo).padStart(2, "0")}</span>
-                  <strong>{task.taskName}</strong>
+                  <strong>{getDisplayTaskName(task)}</strong>
                   {task.assetExpiresAt ? <small>{getTaskExpiryLabel(task, now)}</small> : null}
                 </button>
               );
@@ -308,7 +308,7 @@ export default function MobileUploadPageClient() {
                       return (
                         <article className={`${styles.memoryCard} ${expired ? styles.expired : ""}`} key={task.id}>
                           {task.outputUrl ? <img src={task.outputUrl} alt={`记忆库报告图 ${task.imageNo}`} /> : <div>已过期</div>}
-                          <strong>{String(task.imageNo).padStart(2, "0")} · {task.taskName}</strong>
+                          <strong>{String(task.imageNo).padStart(2, "0")} · {getDisplayTaskName(task)}</strong>
                           <small>{expiryLabel || "生成图片仅保留 1 小时"}</small>
                           {task.outputUrl ? <button type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : task.outputExpired ? <em>无法下载</em> : null}
                           {canRetryTask(task) ? (

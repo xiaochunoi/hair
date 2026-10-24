@@ -7,7 +7,7 @@ export const REPORT_TASKS = [
   {
     imageNo: 1,
     taskType: "face_base_analysis",
-    taskName: "五官和身材美学分析图",
+    taskName: "五官美学分析图",
     templateId: "face_body_prompt",
     templateVersion: "txt-1.0.0",
     dependencies: [] as number[]

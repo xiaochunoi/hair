@@ -38,10 +38,10 @@ export const uploadSlotMeta = [
 
 export const reportTemplates = [
   {
-    title: "五官和身材分析",
-    taskTitle: "五官和身材美学分析图",
-    description: "脸型五官 / 三庭五眼 / 骨相特点 / 身材比例",
-    detail: "根据五官和身材提示词，生成个人五官、脸型、骨相、气质与身材比例美学分析。"
+    title: "五官分析",
+    taskTitle: "五官美学分析图",
+    description: "脸型五官 / 三庭五眼 / 骨相特点 / 气质分析",
+    detail: "根据五官提示词，生成个人五官、脸型、骨相与气质美学分析。"
   },
   {
     title: "发型设计推荐",
@@ -96,9 +96,13 @@ export function getUserFacingTaskError(task: Task) {
   return task.lastErrorMessage ?? "生成暂时中断，系统将自动继续处理。";
 }
 
+export function getDisplayTaskName(task: Pick<Task, "imageNo" | "taskName">) {
+  return task.imageNo === 1 ? "五官美学分析图" : task.taskName;
+}
+
 export function getReportFileName(task: Task) {
   const extension = task.outputAsset?.mimeType?.split("/")[1]?.replace("jpeg", "jpg") || "png";
-  const safeName = task.taskName.replace(/[\\/:*?"<>|]/g, "_");
+  const safeName = getDisplayTaskName(task).replace(/[\\/:*?"<>|]/g, "_");
   return `${String(task.imageNo).padStart(2, "0")}_${safeName}.${extension}`;
 }
 

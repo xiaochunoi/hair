@@ -5,7 +5,7 @@ import { buildMockPng, buildRenderedPrompt, readSourceAssetIds, selectSourceAsse
 
 const template: ReportTemplate = {
   template_id: "face_body_prompt",
-  template_name: "五官和身材美学分析图",
+  template_name: "五官美学分析图",
   template_version: "txt-1.0.0",
   task_type: "face_base_analysis",
   image_no: 1,
