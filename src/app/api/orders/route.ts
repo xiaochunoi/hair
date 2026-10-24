@@ -6,23 +6,23 @@ import { createGenerationOrderWithPhotos, saveSourceAsset } from "@/lib/services
 import { assertCanReserveGeneration, isInsufficientGenerationEntitlementError } from "@/lib/services/credit-service";
 import { serializeJob } from "@/lib/services/job-serializer";
 import { PACKAGE_CREDIT_COST } from "@/lib/billing/packages";
-import { SOURCE_PHOTO_KINDS } from "@/lib/domain/status";
+import { SOURCE_PHOTO_KINDS, type SourcePhotoKind } from "@/lib/domain/status";
 
 export async function POST(request: NextRequest) {
   try {
     const user = await requireCurrentUser();
     const form = await request.formData();
     const photos = readPhotoFiles(form);
-    if (photos.length < 1 || photos.length > 3) {
-      throw new Error("请上传 1 到 3 张照片");
+    if (photos.length !== 2) {
+      throw new Error("必须上传两张照片：大头照和全身照各一张。");
     }
 
     await assertCanReserveGeneration(user.id, PACKAGE_CREDIT_COST);
 
     const assets = await Promise.all(
-      photos.map((file, index) =>
+      photos.map(({ file, kind }, index) =>
         saveSourceAsset({
-          kind: SOURCE_PHOTO_KINDS[Math.min(index, SOURCE_PHOTO_KINDS.length - 1)],
+          kind,
           file,
           userId: user.id,
           originalIndex: index
@@ -57,10 +57,15 @@ export async function POST(request: NextRequest) {
   }
 }
 
-function readPhotoFiles(form: FormData) {
-  const photos = form.getAll("photos").filter((value): value is File => value instanceof File);
-  if (photos.length > 0) return photos;
-
-  const legacy = [form.get("headshot"), form.get("halfBody"), form.get("fullBody")].filter((value): value is File => value instanceof File);
-  return legacy;
+function readPhotoFiles(form: FormData): { file: File; kind: SourcePhotoKind }[] {
+  const headshot = form.get("headshot");
+  const fullBody = form.get("fullBody");
+  if (form.getAll("headshot").length !== 1 || form.getAll("fullBody").length !== 1
+    || !(headshot instanceof File) || !headshot.size || !(fullBody instanceof File) || !fullBody.size) {
+    throw new Error("必须上传两张照片：大头照和全身照各一张。");
+  }
+  return [
+    { file: headshot, kind: SOURCE_PHOTO_KINDS[0] },
+    { file: fullBody, kind: SOURCE_PHOTO_KINDS[2] }
+  ];
 }

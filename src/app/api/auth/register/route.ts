@@ -6,7 +6,10 @@ import { createAuthSession, setSessionCookie } from "@/lib/auth/session";
 import { publicUser } from "@/lib/auth/current-user";
 import { privilegeDataForRegistration } from "@/lib/auth/privileges";
 import { generateUniqueReferralCode } from "@/lib/auth/referral-code";
-import { grantReferralRegistrationMilestoneCredits } from "@/lib/services/credit-service";
+import { grantPartnerRegistrationMilestoneCredits, grantReferralRegistrationMilestoneCredits } from "@/lib/services/credit-service";
+import { createPartnerAttribution } from "@/lib/partner/affiliate";
+import { cookies } from "next/headers";
+import { PARTNER_ATTRIBUTION_COOKIE } from "@/lib/partner/affiliate";
 import {
   getEmailVerificationConfig,
   normalizeVerificationCode,
@@ -85,10 +88,23 @@ export async function POST(request: Request) {
         });
       }
 
+      if (latestVerification.partnerLinkId && latestVerification.partnerCandidateExpiresAt && latestVerification.partnerCandidateExpiresAt > new Date()) {
+        const attribution = await createPartnerAttribution(tx, {
+          userId: createdUser.id,
+          partnerLinkId: latestVerification.partnerLinkId,
+          candidateExpiresAt: latestVerification.partnerCandidateExpiresAt
+        });
+        if (attribution) {
+          await grantPartnerRegistrationMilestoneCredits(tx, { partnerId: attribution.partnerId, inviteeUserId: createdUser.id });
+        }
+      }
+
       return createdUser;
     });
     const { token, expiresAt } = await createAuthSession(user.id);
     await setSessionCookie(token, expiresAt);
+    const cookieStore = await cookies();
+    cookieStore.set(PARTNER_ATTRIBUTION_COOKIE, "", { path: "/", maxAge: 0 });
 
     return Response.json({ user: publicUser(user) });
   } catch (error) {

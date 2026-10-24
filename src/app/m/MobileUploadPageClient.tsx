@@ -35,6 +35,7 @@ export default function MobileUploadPageClient() {
     loginHref,
     mainButtonDisabled,
     mainButtonText,
+    photoRequirementMessage,
     memoryError,
     memoryJobs,
     memoryLoading,
@@ -71,7 +72,8 @@ export default function MobileUploadPageClient() {
             <span title={user.email}>可用次数：{user.unlimitedGenerations ? "无限" : user.availableGenerations ?? 0}次</span>
             <a href="#generation-notice">说明必看</a>
             {user.isSuperAdmin ? <Link href="/admin">管理</Link> : null}
-            <Link href="/recharge">充值</Link>
+            {user.isPartner ? <Link href="/partner">合作中心</Link> : null}
+            <Link href="/recharge">我的</Link>
             <button type="button" onClick={logout}>退出</button>
           </div>
         ) : (
@@ -82,7 +84,7 @@ export default function MobileUploadPageClient() {
       <section className={styles.heroCard}>
         <span className={styles.badge}>9:16 竖版 · 5张报告</span>
         <h1>上传照片，生成<br />形象升级报告</h1>
-        <p>上传大头照、半身照、全身照。系统会分析脸型五官、发型、眼镜、妆容和穿搭建议。</p>
+        <p>上传大头照和全身照，两张照片缺一不可。系统会分析脸型五官、发型、眼镜、妆容和穿搭建议。</p>
         <div className={styles.heroStats}>
           <span>邀请 {REFERRAL_REGISTRATIONS_PER_REWARD} 位新好友首次注册，即可免费生成一次</span>
         </div>
@@ -156,6 +158,7 @@ export default function MobileUploadPageClient() {
 
         <button className={styles.inlineGenerateButton} type="button" disabled={mainButtonDisabled} onClick={handleMainGenerateAction} title={isJobLocked ? uploadLockedMessage : undefined}>{mainButtonText}</button>
 
+        {photoRequirementMessage ? <p className={`${styles.message} ${styles.messageError}`} role="status">{photoRequirementMessage}</p> : null}
         {message ? (
           <div className={`${styles.message} ${isErrorMessage(message) ? styles.messageError : styles.messageSuccess}`}>
             <span>{message}</span>

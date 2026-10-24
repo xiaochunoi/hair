@@ -24,14 +24,14 @@ type SourceAssetRole = "headshot" | "half_body" | "full_body";
 type SourceAssetSelectionOrder = Pick<Order, "sourceAssetsJson" | "headshotAssetId" | "halfBodyAssetId" | "fullBodyAssetId">;
 
 const taskSourceAssetRoleSlots: Record<string, SourceAssetRole[][]> = {
-  face_base_analysis: [["headshot"], ["full_body", "half_body"]],
-  hairstyle_recommendation: [["headshot"], ["half_body"]],
+  face_base_analysis: [["headshot"]],
+  hairstyle_recommendation: [["headshot"]],
   glasses_analysis: [["headshot"]],
-  color_makeup_outfit: [["headshot"], ["half_body"]],
-  final_image_report: [["full_body", "half_body"], ["half_body"]]
+  color_makeup_outfit: [["headshot"]],
+  final_image_report: [["full_body", "headshot"]]
 };
 
-const fallbackRoleByUploadIndex: SourceAssetRole[] = ["headshot", "half_body", "full_body"];
+const fallbackRoleByUploadIndex: SourceAssetRole[] = ["headshot", "full_body"];
 
 export function readSourceAssetIds(value: unknown) {
   return readClassifiedSourceAssets(value).map((item) => item.assetId);
@@ -39,7 +39,7 @@ export function readSourceAssetIds(value: unknown) {
 
 export function selectSourceAssetIdsForTask(taskType: string, order: SourceAssetSelectionOrder) {
   const allAssetIds = readSourceAssetIds(order.sourceAssetsJson);
-  if (allAssetIds.length <= 2) return allAssetIds;
+  if (allAssetIds.length === 0) return [];
 
   const selected: string[] = [];
   const slots = taskSourceAssetRoleSlots[taskType] ?? [["headshot"], ["half_body"], ["full_body"]];

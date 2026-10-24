@@ -1,6 +1,7 @@
 "use client";
 
 import { REFERRAL_REGISTRATIONS_PER_REWARD } from "@/lib/billing/packages";
+import { safeInternalPath } from "@/lib/navigation";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
@@ -19,8 +20,9 @@ export default function RegisterPage() {
 function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/recharge";
+  const next = safeInternalPath(searchParams.get("next"));
   const referralCode = searchParams.get("ref")?.trim().toUpperCase() || "";
+  const partnerCode = searchParams.get("partner")?.trim().toUpperCase() || "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -50,7 +52,7 @@ function RegisterForm() {
       const response = await fetch("/api/auth/register/send-code", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, password, referralCode })
+        body: JSON.stringify({ email, password, referralCode, partnerCode })
       });
       const data: SendCodeResponse = await response.json();
       if (!response.ok) throw new Error(data.message ?? "验证码发送失败");
@@ -96,6 +98,7 @@ function RegisterForm() {
         <p className="mini-badge">创建账号</p>
         <h1>注册形象报告生成台</h1>
         {referralCode ? <p className="inline-message success">已识别好友邀请。你必须是首次注册用户，注册成功后才会计入邀请人的奖励进度；每 {REFERRAL_REGISTRATIONS_PER_REWARD} 位新好友注册可奖励 1 次生成。</p> : null}
+        {partnerCode ? <p className="inline-message success">已识别主播推广来源。完成注册并支付套餐后，订单将自动计入该主播合作数据。</p> : null}
 
         <form className="auth-form" onSubmit={submitVerification}>
           <label className="form-row">
@@ -122,7 +125,7 @@ function RegisterForm() {
           <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "验证中..." : "验证并完成注册"}</button>
         </form>
 
-        <p className="auth-switch">已有账号？<Link href={`/login?next=${encodeURIComponent(next)}`}>去登录</Link></p>
+        <p className="auth-switch">已有账号？<Link href={`/login?next=${encodeURIComponent(next)}${partnerCode ? `&partner=${encodeURIComponent(partnerCode)}` : ""}`}>去登录</Link></p>
       </section>
     </main>
   );

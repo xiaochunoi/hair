@@ -1,0 +1,187 @@
+
+/* Partner dashboard */
+.partner-page {
+  width: min(1280px, calc(100% - 32px));
+  padding: 24px 0 72px;
+}
+
+.partner-page-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 24px 12px;
+  color: #1f1914;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.partner-page-title span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #ffbf83, #ef6a2c);
+  color: #fff;
+  box-shadow: 0 7px 16px rgba(225, 99, 35, .24);
+}
+
+.partner-page .partner-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 260px;
+  align-items: flex-start;
+  margin-bottom: 18px;
+  border: 1px solid rgba(136, 95, 60, .12);
+  border-radius: 24px;
+  padding: 34px 36px;
+  background:
+    radial-gradient(ellipse at 75% 100%, rgba(255, 176, 110, .17), transparent 34%),
+    linear-gradient(118deg, rgba(255, 255, 255, .97), rgba(255, 248, 241, .94));
+  box-shadow: 0 20px 55px rgba(85, 52, 23, .08);
+}
+
+.partner-page .partner-hero::after {
+  content: "↗";
+  position: absolute;
+  right: 164px;
+  bottom: -40px;
+  color: rgba(242, 129, 57, .24);
+  font-family: Arial, sans-serif;
+  font-size: 220px;
+  font-weight: 900;
+  line-height: 1;
+  transform: rotate(-12deg);
+}
+
+.partner-page .partner-hero > * { position: relative; z-index: 1; }
+.partner-page .partner-kicker { margin: 0; color: #6e6158; font-size: 16px; }
+.partner-page .partner-hero h1 { margin: 16px 0 18px; color: #1c1510; font-family: "Noto Serif SC", serif; font-size: clamp(42px, 5vw, 62px); }
+.partner-page .partner-hero p { margin: 0 0 12px; color: #62584f; font-size: 16px; }
+.partner-page .partner-hero-actions { gap: 16px; }
+.partner-page .partner-hero-actions .status { padding: 8px 13px; }
+.partner-page .partner-hero-actions .status i { width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; background: #16ad36; }
+.partner-page .partner-hero-actions .btn { border-color: rgba(118, 91, 67, .18); background: rgba(255, 255, 255, .84); }
+
+.partner-page .partner-metric-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.partner-page .partner-metric {
+  min-height: 112px;
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  border: 1px solid rgba(136, 95, 60, .1);
+  border-radius: 18px;
+  padding: 18px 20px;
+  background: rgba(255, 255, 255, .85);
+  box-shadow: 0 13px 32px rgba(85, 52, 23, .055);
+}
+
+.partner-page .partner-metric-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  color: #e46634;
+  background: linear-gradient(135deg, #fff3ed, #ffe0cc);
+  font-size: 25px;
+  font-weight: 900;
+}
+.partner-page .partner-metric:nth-child(2) .partner-metric-icon { color: #11a375; background: linear-gradient(135deg, #e8fbf4, #d1f3e6); }
+.partner-page .partner-metric:nth-child(3) .partner-metric-icon { color: #bd761d; background: linear-gradient(135deg, #fff8e8, #feeac3); }
+.partner-page .partner-metric:nth-child(4) .partner-metric-icon { color: #c3781b; background: linear-gradient(135deg, #fff5e5, #fbe6bd); }
+.partner-page .partner-metric:nth-child(5) .partner-metric-icon { color: #6558d1; background: linear-gradient(135deg, #f3f0ff, #e1dcff); }
+.partner-page .partner-metric > div { display: grid; gap: 8px; }
+.partner-page .partner-metric > div > span { color: #4f443c; font-size: 14px; font-weight: 700; }
+.partner-page .partner-metric strong { color: #a33d1d; font-size: 31px; }
+
+.partner-page .partner-links-panel,
+.partner-page .partner-record-panel,
+.partner-page .withdrawal-wallet,
+.partner-page .registration-reward-panel {
+  border: 1px solid rgba(136, 95, 60, .1);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .87);
+  box-shadow: 0 14px 36px rgba(85, 52, 23, .055);
+}
+.partner-page .withdrawal-wallet { padding: 26px 34px; margin-bottom: 18px; }
+.partner-page .registration-reward-panel { padding: 26px 34px; margin-bottom: 18px; }
+.registration-reward-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.registration-reward-stats > div { display: grid; gap: 7px; padding: 16px; border: 1px solid rgba(229, 135, 77, .16); border-radius: 15px; background: #fffaf6; }
+.registration-reward-stats span { color: #766a61; font-size: 13px; }
+.registration-reward-stats strong { color: #a33d1d; font-size: 25px; }
+.withdrawal-balance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.withdrawal-balance { display: grid; gap: 7px; padding: 16px; border: 1px solid rgba(229, 135, 77, .16); border-radius: 15px; background: #fffaf6; }
+.withdrawal-balance span, .wallet-hint, .withdrawal-open span { color: #766a61; font-size: 13px; line-height: 1.55; }
+.withdrawal-balance strong, .withdrawal-open strong { color: #a33d1d; font-size: 26px; }
+.withdrawal-button { width: 100%; margin-top: 4px; background: linear-gradient(135deg, #ffad5c, #ed5b1d); color: #fff; box-shadow: 0 10px 20px rgba(221, 92, 27, .22); }
+.withdrawal-open { display: grid; gap: 6px; padding: 16px; border: 1px solid rgba(194, 139, 44, .24); border-radius: 15px; background: #fff9ed; }
+.withdrawal-open .status { width: fit-content; }
+
+.partner-page .partner-links-panel,
+.partner-page .partner-record-panel {
+  border: 1px solid rgba(136, 95, 60, .1);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .87);
+  box-shadow: 0 14px 36px rgba(85, 52, 23, .055);
+}
+.partner-page .partner-links-panel { padding: 26px 34px 20px; }
+.partner-page .partner-section-head { margin-bottom: 16px; }
+.partner-page .partner-section-head .mini-badge { display: flex; gap: 8px; margin: 0 0 12px; color: #2c231e; background: transparent; padding: 0; }
+.partner-page .partner-section-head h2 { margin: 0 0 8px; color: #1d1713; font-size: 30px; }
+.partner-page .partner-section-head p { margin: 0; color: #766a61; }
+.partner-page .partner-link-list { gap: 0; }
+
+.partner-page .partner-link-card {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  border-color: rgba(229, 135, 77, .13);
+  border-radius: 14px;
+  padding: 16px 18px;
+  background: linear-gradient(105deg, #fff9f4, #fffdfb);
+}
+.partner-page .partner-link-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #fff0e5, #ffe1cc); font-size: 27px; }
+.partner-page .partner-link-card > div { gap: 5px; }
+.partner-page .partner-link-card p { display: flex; align-items: center; gap: 10px; margin: 0; }
+.partner-page .partner-link-card .status { padding: 4px 9px; }
+.partner-page .partner-link-card code { color: #73665d; font-size: 16px; }
+.partner-page .partner-copy-button { min-width: 175px; background: linear-gradient(135deg, #ffad5c, #ed5b1d); color: #fff; box-shadow: 0 10px 20px rgba(221, 92, 27, .22); }
+
+.partner-page .partner-data-grid { gap: 16px; margin-top: 16px; }
+.partner-page .partner-record-panel { min-height: 355px; padding: 25px 28px; }
+.partner-page .data-table { border: 1px solid rgba(136, 95, 60, .09); border-radius: 12px; overflow: hidden; }
+.partner-page .data-table th { background: #fcfaf7; }
+.partner-page .data-table td { text-align: center; }
+.partner-page .partner-empty-state { min-height: 150px; display: grid; place-items: center; align-content: center; gap: 8px; color: #a69b92; text-align: center; }
+.partner-page .partner-empty-state span { color: #d8d3ce; font-size: 44px; }
+.partner-page .partner-empty-state p { margin: 0; }
+.partner-page .settlement-list .partner-empty-state { min-height: 205px; }
+
+@media (max-width: 1080px) {
+  .partner-page .partner-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .partner-page { width: min(100% - 24px, 1280px); padding-top: 18px; }
+  .partner-page-title { margin-left: 4px; font-size: 17px; }
+  .partner-page .partner-hero { min-height: 0; padding: 26px 22px; }
+  .partner-page .partner-hero::after { display: none; }
+  .partner-page .partner-hero h1 { font-size: 42px; }
+  .partner-page .partner-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .partner-page .partner-metric { min-height: 94px; padding: 14px; gap: 10px; }
+  .partner-page .partner-metric-icon { flex-basis: 38px; width: 38px; height: 38px; border-radius: 12px; font-size: 19px; }
+  .partner-page .partner-metric strong { font-size: 25px; }
+  .partner-page .partner-links-panel, .partner-page .partner-record-panel, .partner-page .withdrawal-wallet, .partner-page .registration-reward-panel { padding: 22px; }
+  .withdrawal-balance-grid, .registration-reward-stats { grid-template-columns: 1fr; }
+  .partner-page .partner-link-card { grid-template-columns: 48px minmax(0, 1fr); }
+  .partner-page .partner-link-icon { width: 44px; height: 44px; font-size: 20px; }
+  .partner-page .partner-copy-button { grid-column: 1 / -1; min-width: 0; width: 100%; }
+  .partner-page .partner-link-card code { font-size: 12px; }
+}

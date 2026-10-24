@@ -12,6 +12,7 @@ import {
   type AlipayPrecreatePayment
 } from "@/lib/payment/alipay";
 import { grantRechargeCredits } from "@/lib/services/credit-service";
+import { createCommissionForPaidRecharge } from "@/lib/partner/affiliate";
 
 export { listPublicRechargePackages };
 
@@ -117,6 +118,7 @@ export async function completeAlipayRechargePayment(input: {
   const rechargeOrderId = parseRechargeOrderIdFromOutTradeNo(input.outTradeNo);
 
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "RechargeOrder" WHERE "id" = ${rechargeOrderId} FOR UPDATE`;
     const order = await tx.rechargeOrder.findUnique({ where: { id: rechargeOrderId } });
     if (!order) throw new Error("充值订单不存在");
     if (order.provider !== getAlipayProvider()) throw new Error("充值订单支付渠道不匹配");
@@ -129,9 +131,9 @@ export async function completeAlipayRechargePayment(input: {
     if (input.totalAmount === undefined || input.totalAmount === null) throw new Error("支付宝回调金额缺失");
     if (alipayAmountToFen(input.totalAmount) !== order.amountFen) throw new Error("支付宝支付金额不匹配");
 
-    const paid = order.status === RechargeOrderStatus.paid
-      ? order
-      : await tx.rechargeOrder.update({
+    if (order.status === RechargeOrderStatus.paid) return order;
+
+    const paid = await tx.rechargeOrder.update({
         where: { id: order.id },
         data: {
           status: RechargeOrderStatus.paid,
@@ -151,6 +153,11 @@ export async function completeAlipayRechargePayment(input: {
       rechargeOrderId: paid.id,
       credits: paid.creditsGranted
     });
+    await createCommissionForPaidRecharge(tx, {
+      rechargeOrderId: paid.id,
+      customerUserId: paid.userId,
+      orderAmountFen: paid.amountFen
+    });
 
     return paid;
   });
@@ -160,6 +167,7 @@ export async function mockPayRechargeOrder(userId: string, rechargeOrderId: stri
   if (process.env.RECHARGE_PAYMENT_PROVIDER !== "mock" && process.env.PAYMENT_ALIPAY_ENABLED === "true") throw new Error("模拟支付已关闭");
 
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "RechargeOrder" WHERE "id" = ${rechargeOrderId} FOR UPDATE`;
     const order = await tx.rechargeOrder.findUnique({ where: { id: rechargeOrderId } });
     if (!order || order.userId !== userId) throw new Error("充值订单不存在");
 
@@ -171,9 +179,9 @@ export async function mockPayRechargeOrder(userId: string, rechargeOrderId: stri
       assertOrderMatchesCurrentPackage(order);
     }
 
-    const paid = order.status === RechargeOrderStatus.paid
-      ? order
-      : await tx.rechargeOrder.update({
+    if (order.status === RechargeOrderStatus.paid) return order;
+
+    const paid = await tx.rechargeOrder.update({
         where: { id: order.id },
         data: {
           status: RechargeOrderStatus.paid,
@@ -188,6 +196,11 @@ export async function mockPayRechargeOrder(userId: string, rechargeOrderId: stri
       userId,
       rechargeOrderId: paid.id,
       credits: paid.creditsGranted
+    });
+    await createCommissionForPaidRecharge(tx, {
+      rechargeOrderId: paid.id,
+      customerUserId: paid.userId,
+      orderAmountFen: paid.amountFen
     });
 
     return paid;

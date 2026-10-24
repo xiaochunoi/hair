@@ -40,4 +40,4 @@ RUN mkdir -p /app/storage
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "if [ \"${RUN_DB_MIGRATIONS:-false}\" = \"true\" ]; then npx prisma migrate deploy; fi; npm run start"]
+CMD ["sh", "-c", "if [ \"${RUN_DB_MIGRATIONS:-false}\" = \"true\" ]; then npx prisma migrate deploy || exit 1; fi; exec npm run start"]

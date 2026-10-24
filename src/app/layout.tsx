@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AppChrome from "./AppChrome";
+import VisitorHeartbeat from "./VisitorHeartbeat";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,6 +12,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="zh-CN">
       <body>
+        <VisitorHeartbeat />
         <AppChrome>{children}</AppChrome>
       </body>
     </html>

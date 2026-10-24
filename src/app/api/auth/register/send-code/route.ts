@@ -10,6 +10,7 @@ import {
   verificationCodeExpiresAt
 } from "@/lib/auth/email-verification";
 import { sendRegistrationVerificationCode } from "@/lib/email/mailer";
+import { findActivePartnerLink, PARTNER_ATTRIBUTION_DAYS, readAttributionCandidate } from "@/lib/partner/affiliate";
 
 export async function POST(request: Request) {
   try {
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
     const email = normalizeEmail(String(body.email ?? ""));
     const password = String(body.password ?? "");
     const referralCode = String(body.referralCode ?? "").trim().toUpperCase() || null;
+    const partnerCode = String(body.partnerCode ?? "").trim().toUpperCase() || null;
     assertValidEmail(email);
     assertValidPassword(password);
 
@@ -24,6 +26,17 @@ export async function POST(request: Request) {
     if (existing) return jsonError("该邮箱已注册", 409, "EMAIL_ALREADY_REGISTERED");
 
     const now = new Date();
+    const partnerCandidate = await readAttributionCandidate();
+    const codeLink = partnerCode ? await findActivePartnerLink(prisma, partnerCode) : null;
+    if (partnerCode && !codeLink) return jsonError("推广链接已失效，请通过主播最新链接重新进入。", 400, "PARTNER_LINK_INVALID");
+    const cookieLink = partnerCandidate
+      ? await prisma.partnerLink.findFirst({ where: { id: partnerCandidate.linkId, status: "active", partner: { status: "active" } }, select: { id: true } })
+      : null;
+    if (codeLink && cookieLink && codeLink.id !== cookieLink.id) return jsonError("推广来源不一致，请关闭页面后通过主播链接重新进入。", 400, "PARTNER_SOURCE_CONFLICT");
+    const activePartnerLink = codeLink ?? cookieLink;
+    const partnerCandidateExpiresAt = activePartnerLink
+      ? codeLink ? new Date(now.getTime() + PARTNER_ATTRIBUTION_DAYS * 24 * 60 * 60 * 1000) : new Date(partnerCandidate!.expiresAt)
+      : null;
     await prisma.emailVerificationCode.deleteMany({
       where: {
         purpose: EmailVerificationPurpose.register,
@@ -58,6 +71,8 @@ export async function POST(request: Request) {
         codeHash,
         passwordHash,
         referralCode,
+        partnerLinkId: activePartnerLink?.id ?? null,
+        partnerCandidateExpiresAt,
         attempts: 0,
         expiresAt,
         lastSentAt: now
@@ -66,6 +81,8 @@ export async function POST(request: Request) {
         codeHash,
         passwordHash,
         referralCode,
+        partnerLinkId: activePartnerLink?.id ?? null,
+        partnerCandidateExpiresAt,
         attempts: 0,
         expiresAt,
         lastSentAt: now,

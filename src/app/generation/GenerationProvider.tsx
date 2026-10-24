@@ -63,7 +63,10 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
   }, [activeJob]);
 
   async function startGeneration(files: File[]) {
-    if (files.length < 1 || files.length > 3) return;
+    if (files.length !== 2) {
+      setMessage("必须上传两张照片：大头照和全身照各一张。");
+      return;
+    }
     setLoading(true);
     setGenerationState("submitting");
     setShowRechargeLink(false);

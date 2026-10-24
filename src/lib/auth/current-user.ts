@@ -71,25 +71,30 @@ export function publicUser(user: {
     referralRewardsEarned: number;
     rewardedReferralCount: number;
   };
+  isPartner?: boolean;
   creditAccount?: { availableCredits: number; reservedCredits: number } | null;
 }) {
   const availableCredits = user.creditAccount?.availableCredits ?? 0;
   const reservedCredits = user.creditAccount?.reservedCredits ?? 0;
   const invitedCount = user.referralStats?.invitedCount ?? 0;
   const rewardedReferralCount = user.referralStats?.rewardedReferralCount ?? 0;
-  const referralsUntilNextReward = REFERRAL_REGISTRATIONS_PER_REWARD - (invitedCount % REFERRAL_REGISTRATIONS_PER_REWARD);
+  const referralRewardsEarned = user.referralStats?.referralRewardsEarned ?? 0;
+  const currentReferralRewardTarget = (referralRewardsEarned + 1) * REFERRAL_REGISTRATIONS_PER_REWARD;
+  const referralsUntilNextReward = Math.max(0, currentReferralRewardTarget - invitedCount);
   return {
     id: user.id,
     email: user.email ?? "",
     role: user.role ?? "user",
     unlimitedGenerations: hasUnlimitedGenerations(user),
     isSuperAdmin: isSuperAdmin(user),
+    isPartner: Boolean(user.isPartner),
     referralCode: user.referralCode ?? null,
     invitedCount,
     referralRegistrationsPerReward: REFERRAL_REGISTRATIONS_PER_REWARD,
     rewardedReferralCount,
+    currentReferralRewardTarget,
     referralsUntilNextReward,
-    referralRewardsEarned: user.referralStats?.referralRewardsEarned ?? 0,
+    referralRewardsEarned,
     availableCredits,
     reservedCredits,
     availableGenerations: creditsToGenerationCount(availableCredits),

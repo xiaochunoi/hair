@@ -1,8 +1,10 @@
 import type { CreatedOrder, JobDetail, RunJobResponse } from "./types";
 
 export async function createGenerationOrder(files: File[]) {
+  if (files.length !== 2) throw new Error("必须上传两张照片：大头照和全身照各一张。");
   const form = new FormData();
-  files.forEach((file) => form.append("photos", file));
+  form.append("headshot", files[0]);
+  form.append("fullBody", files[1]);
 
   const response = await fetch("/api/orders", { method: "POST", body: form });
   const data: CreatedOrder & { message?: string; code?: string } = await response.json();

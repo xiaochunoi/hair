@@ -77,18 +77,17 @@ export async function grantReferralRegistrationMilestoneCredits(tx: TransactionC
 }) {
   if (input.inviterUserId === input.inviteeUserId) return [];
 
+  await tx.$queryRaw`SELECT "id" FROM "SessionUser" WHERE "id" = ${input.inviterUserId} FOR NO KEY UPDATE`;
   const invitedCount = await tx.sessionUser.count({ where: { referredByUserId: input.inviterUserId } });
   const earnedMilestones = Math.floor(invitedCount / REFERRAL_REGISTRATIONS_PER_REWARD);
-  if (earnedMilestones <= 0) return [];
+  const existingRewardCount = await tx.referralReward.count({
+    where: { inviterUserId: input.inviterUserId, milestoneInviteCount: { not: null } }
+  });
+  if (earnedMilestones <= existingRewardCount) return [];
 
   const grantedRewards = [];
-  for (let milestoneNumber = 1; milestoneNumber <= earnedMilestones; milestoneNumber += 1) {
+  for (let milestoneNumber = existingRewardCount + 1; milestoneNumber <= earnedMilestones; milestoneNumber += 1) {
     const milestoneInviteCount = milestoneNumber * REFERRAL_REGISTRATIONS_PER_REWARD;
-    const existingReward = await tx.referralReward.findFirst({
-      where: { inviterUserId: input.inviterUserId, milestoneInviteCount }
-    });
-    if (existingReward) continue;
-
     const thresholdInvitee = await tx.sessionUser.findFirst({
       where: { referredByUserId: input.inviterUserId },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -96,7 +95,7 @@ export async function grantReferralRegistrationMilestoneCredits(tx: TransactionC
       select: { id: true }
     });
     const credits = generationCountToCredits(REFERRAL_REWARD_GENERATION_COUNT);
-    const idempotencyKey = `referral_reward:registration:${input.inviterUserId}:${milestoneInviteCount}`;
+    const idempotencyKey = `referral_reward:registration:v2:${input.inviterUserId}:${milestoneNumber}:${milestoneInviteCount}`;
 
     const reward = await tx.referralReward.create({
       data: {
@@ -108,8 +107,7 @@ export async function grantReferralRegistrationMilestoneCredits(tx: TransactionC
         creditsGranted: credits,
         generationCount: REFERRAL_REWARD_GENERATION_COUNT
       }
-    }).catch(() => null);
-    if (!reward) continue;
+    });
 
     const existingLedger = await tx.creditLedger.findUnique({ where: { idempotencyKey } });
     if (existingLedger) continue;
@@ -149,6 +147,78 @@ export async function grantReferralRegistrationMilestoneCredits(tx: TransactionC
     grantedRewards.push(reward);
   }
 
+  return grantedRewards;
+}
+
+export async function grantPartnerRegistrationMilestoneCredits(tx: TransactionClient, input: {
+  partnerId: string;
+  inviteeUserId: string;
+}) {
+  await tx.$queryRaw`SELECT "id" FROM "Partner" WHERE "id" = ${input.partnerId} FOR NO KEY UPDATE`;
+  const partner = await tx.partner.findUnique({ where: { id: input.partnerId }, select: { userId: true } });
+  if (!partner) return [];
+
+  await tx.partnerRegistration.upsert({
+    where: { userId: input.inviteeUserId },
+    create: { partnerId: input.partnerId, userId: input.inviteeUserId },
+    update: {}
+  });
+  const attributedCount = await tx.partnerRegistration.count({ where: { partnerId: input.partnerId } });
+  const earnedMilestones = Math.floor(attributedCount / REFERRAL_REGISTRATIONS_PER_REWARD);
+  const existingRewardCount = await tx.partnerRegistrationReward.count({ where: { partnerId: input.partnerId } });
+  if (earnedMilestones <= existingRewardCount) return [];
+
+  const grantedRewards = [];
+  for (let milestoneNumber = existingRewardCount + 1; milestoneNumber <= earnedMilestones; milestoneNumber += 1) {
+    const milestoneInviteCount = milestoneNumber * REFERRAL_REGISTRATIONS_PER_REWARD;
+    const thresholdInvitee = await tx.partnerRegistration.findFirst({
+      where: { partnerId: input.partnerId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      skip: milestoneInviteCount - 1,
+      select: { userId: true }
+    });
+    const credits = generationCountToCredits(REFERRAL_REWARD_GENERATION_COUNT);
+    const idempotencyKey = `partner_registration_reward:v2:${input.partnerId}:${milestoneNumber}:${milestoneInviteCount}`;
+    const reward = await tx.partnerRegistrationReward.create({
+      data: {
+        partnerId: input.partnerId,
+        inviteeUserId: thresholdInvitee?.userId ?? input.inviteeUserId,
+        milestoneIndex: milestoneNumber,
+        milestoneInviteCount,
+        creditsGranted: credits,
+        generationCount: REFERRAL_REWARD_GENERATION_COUNT
+      }
+    });
+
+    const existingLedger = await tx.creditLedger.findUnique({ where: { idempotencyKey } });
+    if (existingLedger) continue;
+    const account = await ensureCreditAccount(tx, partner.userId);
+    const updated = await tx.userCreditAccount.update({ where: { id: account.id }, data: { availableCredits: { increment: credits } } });
+    await tx.creditLedger.create({
+      data: {
+        userId: partner.userId,
+        accountId: updated.id,
+        type: CreditLedgerType.referral_reward,
+        availableDelta: credits,
+        reservedDelta: 0,
+        availableAfter: updated.availableCredits,
+        reservedAfter: updated.reservedCredits,
+        idempotencyKey,
+        metadataJson: {
+          source: "partner-registration-milestone",
+          partnerId: input.partnerId,
+          inviteeUserId: input.inviteeUserId,
+          milestoneIndex: milestoneNumber,
+          milestoneInviteCount,
+          attributedCount,
+          registrationsPerReward: REFERRAL_REGISTRATIONS_PER_REWARD,
+          generationCount: REFERRAL_REWARD_GENERATION_COUNT,
+          creditsPerGeneration: CREDITS_PER_GENERATION
+        }
+      }
+    });
+    grantedRewards.push(reward);
+  }
   return grantedRewards;
 }
 

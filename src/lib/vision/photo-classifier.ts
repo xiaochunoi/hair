@@ -12,7 +12,7 @@ export type ClassifiedSourceAsset = {
   reason: string;
 };
 
-const roleOrder: InferredPhotoRole[] = ["headshot", "half_body", "full_body"];
+const roleOrder: InferredPhotoRole[] = ["headshot", "full_body"];
 
 export async function classifySourceAssets(assets: Asset[]): Promise<ClassifiedSourceAsset[]> {
   const sorted = assets.slice().sort((a, b) => {

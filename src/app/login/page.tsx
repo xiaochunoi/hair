@@ -1,5 +1,6 @@
 "use client";
 
+import { safeInternalPath } from "@/lib/navigation";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
@@ -20,7 +21,11 @@ export default function LoginPage() {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/upload";
+  const next = safeInternalPath(searchParams.get("next"));
+  const partnerCode = (() => {
+    const queryIndex = next.indexOf("?");
+    return queryIndex >= 0 ? new URLSearchParams(next.slice(queryIndex + 1)).get("partner")?.trim().toUpperCase() || "" : "";
+  })();
   const [mode, setMode] = useState<LoginMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -219,7 +224,7 @@ function LoginForm() {
           </form>
         ) : null}
 
-        {mode === "login" ? <p className="auth-switch">还没有账号？<Link href={`/register?next=${encodeURIComponent(next)}`}>立即注册</Link></p> : null}
+        {mode === "login" ? <p className="auth-switch">还没有账号？<Link href={`/register?next=${encodeURIComponent(next)}${partnerCode ? `&partner=${encodeURIComponent(partnerCode)}` : ""}`}>立即注册</Link></p> : null}
       </section>
     </main>
   );

@@ -6,6 +6,7 @@ export type User = {
   role?: string;
   unlimitedGenerations?: boolean;
   isSuperAdmin?: boolean;
+  isPartner?: boolean;
   availableGenerations?: number;
   availableCredits?: number;
   reservedCredits?: number;
@@ -15,7 +16,7 @@ export type JobHistoryResponse = {
   jobs: JobDetail[];
 };
 
-export type UploadSlotKey = "head" | "half" | "full";
+export type UploadSlotKey = "head" | "full";
 
 export type UploadSlot = {
   key: UploadSlotKey;
@@ -28,11 +29,10 @@ export type UploadSlotPreview = UploadSlot & { url: string | null };
 
 export type DisplayTaskProgress = { percent: number; label: string; showProgress: boolean };
 
-export const maxPhotos = 3;
+export const maxPhotos = 2;
 
 export const uploadSlotMeta = [
-  { key: "head", title: "大头照", description: "用于脸型、五官、三庭五眼分析。" },
-  { key: "half", title: "半身照", description: "用于发型、眼镜、妆容风格分析。" },
+  { key: "head", title: "大头照", description: "用于五官、发型、眼镜、妆容分析。" },
   { key: "full", title: "全身照", description: "用于身材比例、穿搭风格分析。" }
 ] as const;
 

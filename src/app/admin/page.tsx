@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import AdminOperationsPanel from "./AdminOperationsPanel";
 
 type CurrentUser = { id: string; email: string; role?: string; unlimitedGenerations?: boolean; isSuperAdmin?: boolean };
 
@@ -160,6 +161,7 @@ export default function AdminPage() {
           <p className="mini-badge">无权限</p>
           <h1>只有超级管理员可以访问用户次数管理</h1>
           <p>请切换超级管理员账号后再进入后台。</p>
+          <Link className="btn btn-secondary" href="/admin/partners">主播合作后台</Link>
           <Link className="btn btn-secondary" href="/upload">返回生成台</Link>
         </section>
       </main>
@@ -176,9 +178,12 @@ export default function AdminPage() {
         </div>
         <div className="admin-hero-actions">
           <span>当前账号：{currentUser.email}</span>
+          <Link className="btn btn-secondary" href="/admin/partners">主播合作后台</Link>
           <Link className="btn btn-secondary" href="/upload">返回生成台</Link>
         </div>
       </section>
+
+      <AdminOperationsPanel />
 
       <section className="panel admin-toolbar">
         <form onSubmit={searchUsers}>

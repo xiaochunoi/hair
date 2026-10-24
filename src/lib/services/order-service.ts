@@ -4,7 +4,7 @@ import { PACKAGE_CREDIT_COST, IMAGE_CREDIT_COST } from "@/lib/billing/packages";
 import { REPORT_TASKS, SOURCE_PHOTO_KINDS, type SourcePhotoKind } from "@/lib/domain/status";
 import { aggregateJobStatus } from "@/lib/domain/job-progress";
 import { refundOrderUnusedCredits, reserveGenerationCredits } from "@/lib/services/credit-service";
-import { classifySourceAssets, selectPrimaryAssets } from "@/lib/vision/photo-classifier";
+import { classifySourceAssets, selectPrimaryAssets, type ClassifiedSourceAsset } from "@/lib/vision/photo-classifier";
 import { extensionFromMime } from "@/lib/storage/local-storage";
 import { putObject } from "@/lib/storage";
 
@@ -61,8 +61,8 @@ export async function createGenerationOrderWithPhotos(input: {
   sourceAssetIds: string[];
   userId: string;
 }) {
-  if (input.sourceAssetIds.length < 1 || input.sourceAssetIds.length > 3) {
-    throw new Error("请上传 1 到 3 张照片");
+  if (input.sourceAssetIds.length !== 2) {
+    throw new Error("必须上传两张照片：大头照和全身照各一张。");
   }
 
   const assets = await prisma.asset.findMany({
@@ -73,7 +73,10 @@ export async function createGenerationOrderWithPhotos(input: {
   }
 
   const sortedAssets = sortAssetsByInputOrder(assets, input.sourceAssetIds);
-  const classified = await classifySourceAssets(sortedAssets);
+  if (sortedAssets[0].kind !== SOURCE_PHOTO_KINDS[0] || sortedAssets[1].kind !== SOURCE_PHOTO_KINDS[2]) {
+    throw new Error("必须上传两张照片：大头照和全身照各一张。");
+  }
+  const classified = normalizeUploadedPhotoRoles(await classifySourceAssets(sortedAssets));
   const primary = selectPrimaryAssets(classified);
 
   return createOrderWithTasks({
@@ -83,6 +86,14 @@ export async function createGenerationOrderWithPhotos(input: {
     fullBodyAssetId: primary.fullBodyAssetId,
     userId: input.userId
   });
+}
+
+function normalizeUploadedPhotoRoles(classified: ClassifiedSourceAsset[]): ClassifiedSourceAsset[] {
+  return classified.map((asset, index) => ({
+    ...asset,
+    inferredRole: index === 0 ? "headshot" : index === 1 ? "full_body" : "reference",
+    reason: index === 0 ? "按大头照上传位固定归类" : index === 1 ? "按全身照上传位固定归类" : asset.reason
+  }));
 }
 
 export async function createOrderWithTasks(input: {

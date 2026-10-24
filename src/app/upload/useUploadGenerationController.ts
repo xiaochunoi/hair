@@ -79,7 +79,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const completed = activeJob?.completedTasks ?? sortedTasks.filter((task) => task.status === "success").length;
   const total = activeJob?.totalTasks ?? (sortedTasks.length || reportTemplates.length);
   const percent = activeJob ? getJobDisplayPercent(activeJob, taskProgressList) : 0;
-  const canStartNewGeneration = files.length >= 1 && files.length <= maxPhotos && !loading && !isClientDriving && authLoaded && !isJobLocked;
+  const photoRequirementMessage = !isJobLocked && files.length !== maxPhotos ? "必须上传两张照片：大头照和全身照各一张，上传完整后才能生成。" : "";
+  const canStartNewGeneration = files.length === maxPhotos && !loading && !isClientDriving && authLoaded && !isJobLocked;
   const generatedTasks = sortedTasks.filter((task) => task.outputUrl);
   const activeTask = sortedTasks[activeReportIndex];
   const activeTaskExpiryLabel = getTaskExpiryLabel(activeTask, now);
@@ -88,6 +89,10 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const mainButtonDisabled = !canStartNewGeneration;
 
   function handleMainGenerateAction() {
+    if (files.length !== maxPhotos) {
+      setMessage("必须上传两张照片：大头照和全身照各一张。");
+      return;
+    }
     if (!user) {
       router.push(loginHref);
       return;
@@ -217,7 +222,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setVisualTaskProgress({});
     resetGenerationState();
     setShowRechargeLink(false);
-    setMessage(file ? "照片已上传，可继续补充其他角度或直接开始生成。" : "未选择有效图片。请上传 JPG / PNG / WEBP 照片。");
+    setMessage(file ? "照片已上传；大头照和全身照都上传后才能开始生成。" : "未选择有效图片。请上传 JPG / PNG / WEBP 照片。");
   }
 
   async function handleRetryTask(task: Task) {
@@ -275,6 +280,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     loginHref,
     mainButtonDisabled,
     mainButtonText,
+    photoRequirementMessage,
     memoryError,
     memoryJobs,
     memoryLoading,

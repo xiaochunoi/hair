@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { REFERRAL_REGISTRATIONS_PER_REWARD, SINGLE_GENERATION_PACKAGE_AMOUNT_FEN } from "@/lib/billing/packages";
+import { REFERRAL_REGISTRATIONS_PER_REWARD, SINGLE_GENERATION_PACKAGE_AMOUNT_FEN, SINGLE_GENERATION_PACKAGE_GENERATION_COUNT, SINGLE_GENERATION_PACKAGE_IMAGE_COUNT } from "@/lib/billing/packages";
 import { useUploadGenerationController } from "./useUploadGenerationController";
+import QuickRechargeButton from "@/app/recharge/QuickRechargeButton";
 import { formatDateTime, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "./uploadShared";
 
 type UploadPageClientProps = {
@@ -30,6 +31,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
     loginHref,
     mainButtonDisabled,
     mainButtonText,
+    photoRequirementMessage,
     memoryError,
     memoryJobs,
     memoryLoading,
@@ -74,7 +76,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
           <div className="logo">AI</div>
           <div>
             <h1>形象报告生成台</h1>
-            <p>上传3张照片 · 生成5张9:16高清分析报告</p>
+            <p>上传2张照片 · 生成5张9:16高清分析报告</p>
           </div>
         </Link>
         {user ? (
@@ -83,7 +85,8 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
               <i />{user.email}{user.unlimitedGenerations ? " · 超级管理员 · 无限生成" : ` · 可生成 ${user.availableGenerations ?? 0} 次`}
             </span>
             {user.isSuperAdmin ? <Link className="account-action primary" href="/admin">管理后台</Link> : null}
-            <Link className="account-action primary" href="/recharge">充值</Link>
+            {user.isPartner ? <Link className="account-action primary" href="/partner">合作中心</Link> : null}
+            <Link className="account-action primary" href="/recharge">我的</Link>
             <button className="account-action" type="button" onClick={logout}>退出</button>
           </div>
         ) : (
@@ -97,12 +100,12 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
             <div>
               <span className="mini-badge">9:16 竖版 · 5张报告</span>
               <h2>上传照片，开始生成<br />你的形象升级报告</h2>
-              <p>请上传大头照、半身照、全身照。系统会根据照片完成脸型五官、发型、眼镜、色彩穿搭和整体形象升级分析。</p>
+              <p>请上传大头照和全身照，两张照片缺一不可。系统会根据照片完成脸型五官、发型、眼镜、妆容和整体穿搭分析。</p>
             </div>
             <span className="step-badge">步骤 1</span>
           </div>
 
-          <div className="upload-grid">
+          <div className="upload-grid upload-grid-two-slots">
             {slotPreviews.map((slot) => (
               <label className={`upload-card${slot.file ? " done" : ""}${isJobLocked ? " locked" : ""}`} key={slot.key}>
                 <div className="thumb">
@@ -123,7 +126,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                   }}
                 />
               </label>
-            ))}
+            )).flatMap((slot, index) => index === 0 ? [slot, <aside className="photo-tips-card" key="photo-tips" aria-label="拍照小贴士"><span className="photo-tips-icon" aria-hidden="true">💡</span><strong>拍照小贴士</strong><span>光线充足</span><span>正面拍摄 · 无滤镜</span></aside>] : [slot])}
           </div>
 
           <div className="upload-note">
@@ -134,23 +137,22 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
         <aside className="price-card">
           <div>
             <small>套餐权益</small>
-            <h3>不是简单修图，是帮你找到“哪里该变好看”。</h3>
-            <div className="price"><b>¥{(SINGLE_GENERATION_PACKAGE_AMOUNT_FEN / 100).toFixed(1)}</b><span>/ 一次生成 / 可生成 5 张图片</span></div>
+            <div className="price"><b>¥{(SINGLE_GENERATION_PACKAGE_AMOUNT_FEN / 100).toFixed(1)}</b><span>/ {SINGLE_GENERATION_PACKAGE_GENERATION_COUNT} 次生成 / 共 {SINGLE_GENERATION_PACKAGE_IMAGE_COUNT} 张图片</span></div>
           </div>
 
           <ul className="pain-list">
-            <li><i>✓</i><span>{(SINGLE_GENERATION_PACKAGE_AMOUNT_FEN / 100).toFixed(1)} 元即可生成 1 次完整形象报告，包含 5 张高清图片。</span></li>
+            <li><i>✓</i><span>{(SINGLE_GENERATION_PACKAGE_AMOUNT_FEN / 100).toFixed(1)} 元可生成 {SINGLE_GENERATION_PACKAGE_GENERATION_COUNT} 次完整形象报告，每次包含 5 张高清图片，共 {SINGLE_GENERATION_PACKAGE_IMAGE_COUNT} 张。</span></li>
             <li><i>✓</i><span>分享邀请链接，每 {REFERRAL_REGISTRATIONS_PER_REWARD} 位新好友首次注册后可免费获得 1 次生成。</span></li>
             <li><i>✓</i><span>购买后直接回到生成台，按完整 5 张报告出图。</span></li>
           </ul>
 
           <div className="value-strip">
-            <span>3照分析</span>
+            <span>2照分析</span>
             <span>5图报告</span>
             <span>高清下载</span>
           </div>
 
-          <Link className="btn btn-primary package-link" href="/recharge">查看套餐</Link>
+          <QuickRechargeButton className="btn btn-primary package-link">充值</QuickRechargeButton>
           <div className="price-tip">适合：想换发型、换眼镜、提升穿搭、做头像/相亲/面试形象升级的人。</div>
         </aside>
       </section>
@@ -177,6 +179,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
           <button className="btn btn-primary" type="button" disabled={mainButtonDisabled} onClick={handleMainGenerateAction} title={isJobLocked ? uploadLockedMessage : undefined}>{mainButtonText}</button>
         </div>
 
+        {photoRequirementMessage ? <p className="inline-message error" role="status">{photoRequirementMessage}</p> : null}
         {message ? (
           <p className={`inline-message ${message.includes("失败") || message.includes("停止") || message.includes("无效") || message.includes("不足") ? "error" : "success"}`}>
             {message}
