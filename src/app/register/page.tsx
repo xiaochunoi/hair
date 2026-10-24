@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 
 type AuthResponse = { user?: { id: string; email: string } | null; message?: string };
-type SendCodeResponse = { ok?: boolean; expiresAt?: string; resendCooldownSeconds?: number; devVerificationCode?: string; message?: string };
+type SendCodeResponse = { ok?: boolean; expiresAt?: string; resendCooldownSeconds?: number; message?: string };
 
 export default function RegisterPage() {
   return (
@@ -57,8 +57,8 @@ function RegisterForm() {
       const data: SendCodeResponse = await response.json();
       if (!response.ok) throw new Error(data.message ?? "验证码发送失败");
       setCooldownSeconds(data.resendCooldownSeconds ?? 60);
-      setVerificationCode(data.devVerificationCode ?? "");
-      setSuccessMessage(data.devVerificationCode ? `验证码已发送；当前开发验证码：${data.devVerificationCode}` : `验证码已发送至 ${email}，请在邮箱中查看。`);
+      setVerificationCode("");
+      setSuccessMessage(`验证码已发送至 ${email}，请在邮箱中查看。`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "验证码发送失败");
     } finally {
@@ -98,7 +98,6 @@ function RegisterForm() {
         <p className="mini-badge">创建账号</p>
         <h1>注册形象报告生成台</h1>
         {referralCode ? <p className="inline-message success">已识别好友邀请。你必须是首次注册用户，注册成功后才会计入邀请人的奖励进度；每 {REFERRAL_REGISTRATIONS_PER_REWARD} 位新好友注册可奖励 1 次生成。</p> : null}
-        {partnerCode ? <p className="inline-message success">已识别主播推广来源。完成注册并支付套餐后，订单将自动计入该主播合作数据。</p> : null}
 
         <form className="auth-form" onSubmit={submitVerification}>
           <label className="form-row">

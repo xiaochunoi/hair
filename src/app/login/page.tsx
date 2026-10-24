@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 
 type AuthResponse = { user?: { id: string; email: string } | null; message?: string };
-type SendCodeResponse = { ok?: boolean; expiresAt?: string; resendCooldownSeconds?: number; devVerificationCode?: string; message?: string };
+type SendCodeResponse = { ok?: boolean; expiresAt?: string; resendCooldownSeconds?: number; message?: string };
 type ResetResponse = { ok?: boolean; message?: string };
 type LoginMode = "login" | "forgotEmail" | "resetPassword";
 
@@ -93,8 +93,8 @@ function LoginForm() {
       setResetEmail(targetEmail);
       setMode("resetPassword");
       setCooldownSeconds(data.resendCooldownSeconds ?? 60);
-      setVerificationCode(data.devVerificationCode ?? "");
-      setSuccessMessage(data.devVerificationCode ? `验证码已发送；当前开发验证码：${data.devVerificationCode}` : "如果该邮箱已注册，验证码已发送，请在邮箱中查看。");
+      setVerificationCode("");
+      setSuccessMessage("如果该邮箱已注册，验证码已发送，请在邮箱中查看。");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "验证码发送失败");
     } finally {

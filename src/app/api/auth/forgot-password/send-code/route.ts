@@ -87,8 +87,7 @@ export async function POST(request: Request) {
     return Response.json({
       ok: true,
       expiresAt,
-      resendCooldownSeconds: config.resendCooldownSeconds,
-      ...(config.exposeDevCode ? { devVerificationCode: code } : {})
+      resendCooldownSeconds: config.resendCooldownSeconds
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "重置密码验证码发送失败";

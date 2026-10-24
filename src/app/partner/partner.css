@@ -103,19 +103,13 @@
 
 .partner-page .partner-links-panel,
 .partner-page .partner-record-panel,
-.partner-page .withdrawal-wallet,
-.partner-page .registration-reward-panel {
+.partner-page .withdrawal-wallet {
   border: 1px solid rgba(136, 95, 60, .1);
   border-radius: 20px;
   background: rgba(255, 255, 255, .87);
   box-shadow: 0 14px 36px rgba(85, 52, 23, .055);
 }
 .partner-page .withdrawal-wallet { padding: 26px 34px; margin-bottom: 18px; }
-.partner-page .registration-reward-panel { padding: 26px 34px; margin-bottom: 18px; }
-.registration-reward-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.registration-reward-stats > div { display: grid; gap: 7px; padding: 16px; border: 1px solid rgba(229, 135, 77, .16); border-radius: 15px; background: #fffaf6; }
-.registration-reward-stats span { color: #766a61; font-size: 13px; }
-.registration-reward-stats strong { color: #a33d1d; font-size: 25px; }
 .withdrawal-balance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 .withdrawal-balance { display: grid; gap: 7px; padding: 16px; border: 1px solid rgba(229, 135, 77, .16); border-radius: 15px; background: #fffaf6; }
 .withdrawal-balance span, .wallet-hint, .withdrawal-open span { color: #766a61; font-size: 13px; line-height: 1.55; }
@@ -178,8 +172,8 @@
   .partner-page .partner-metric { min-height: 94px; padding: 14px; gap: 10px; }
   .partner-page .partner-metric-icon { flex-basis: 38px; width: 38px; height: 38px; border-radius: 12px; font-size: 19px; }
   .partner-page .partner-metric strong { font-size: 25px; }
-  .partner-page .partner-links-panel, .partner-page .partner-record-panel, .partner-page .withdrawal-wallet, .partner-page .registration-reward-panel { padding: 22px; }
-  .withdrawal-balance-grid, .registration-reward-stats { grid-template-columns: 1fr; }
+  .partner-page .partner-links-panel, .partner-page .partner-record-panel, .partner-page .withdrawal-wallet { padding: 22px; }
+  .withdrawal-balance-grid { grid-template-columns: 1fr; }
   .partner-page .partner-link-card { grid-template-columns: 48px minmax(0, 1fr); }
   .partner-page .partner-link-icon { width: 44px; height: 44px; font-size: 20px; }
   .partner-page .partner-copy-button { grid-column: 1 / -1; min-width: 0; width: 100%; }
