@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { createGenerationOrder, fetchCurrentJob, fetchJob, GenerationClientError, invalidateJob, retryTask, runJobOnce } from "./job-client";
 import type { CreatedOrder, GenerationState, JobDetail } from "./types";
 import { isCompletedJob, isTerminalJob } from "./job-state";
+import type { StylingGender } from "@/lib/domain/styling-gender";
 
 type StartGenerationResult = "started" | "recharge_required" | "auth_required" | "error";
 
@@ -19,7 +20,7 @@ type GenerationContextValue = {
   isClientDriving: boolean;
   isGeneratingJob: boolean;
   isJobLocked: boolean;
-  startGeneration: (files: File[]) => Promise<StartGenerationResult>;
+  startGeneration: (files: File[], stylingGender: StylingGender) => Promise<StartGenerationResult>;
   retryFailedTask: (taskId: string) => Promise<void>;
   refreshJob: (jobId?: string) => Promise<JobDetail>;
   loadCurrentJob: () => Promise<JobDetail | null>;
@@ -68,7 +69,7 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     activeJobTerminalRef.current = activeJob ? isTerminalJob(activeJob) : true;
   }, [activeJob]);
 
-  async function startGeneration(files: File[]): Promise<StartGenerationResult> {
+  async function startGeneration(files: File[], stylingGender: StylingGender): Promise<StartGenerationResult> {
     if (files.length !== 2) {
       setMessage("必须上传两张照片：大头照和全身照各一张。");
       return "error";
@@ -82,7 +83,7 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     setShowRechargeLink(false);
     setMessage("正在上传照片并创建生成任务...");
     try {
-      const data = await createGenerationOrder(files);
+      const data = await createGenerationOrder(files, stylingGender);
       setOrder(data);
       setJob(data.job);
       activeJobIdRef.current = data.job.id;

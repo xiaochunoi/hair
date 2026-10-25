@@ -1,0 +1,59 @@
+.selector {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(145px, .7fr) minmax(0, 2.3fr);
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border-radius: 20px;
+  background: linear-gradient(110deg, #faf0e4, #fcfaf7);
+  color: #25221e;
+}
+
+.intro h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.4; }
+.intro p { margin: 0; color: #83796d; font-size: 12px; line-height: 1.7; }
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+.option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  min-width: 0;
+  border: 1px solid #e9dfd2;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .65);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .18s, box-shadow .18s, background .18s;
+}
+.option:hover:not(:disabled) { border-color: #a38354; background: #fffaf2; }
+.option:focus-visible { outline: 3px solid #a38354; outline-offset: 3px; }
+.option:disabled { cursor: not-allowed; }
+.selected { border-color: #927044; background: #fff8ed; box-shadow: inset 0 0 0 1px #927044; }
+.option img { display: block; width: 88px; height: 100px; flex-shrink: 0; object-fit: cover; border-radius: 12px; }
+.copy { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.copy strong { font-size: 15px; line-height: 1.5; }
+.description { color: #83796d; font-size: 11px; line-height: 1.6; }
+.state { display: flex; align-items: center; gap: 8px; color: #83796d; font-size: 12px; }
+.state i { display: grid; place-items: center; width: 21px; height: 21px; border: 1px solid #cabfae; border-radius: 50%; font-style: normal; }
+.selected .state { color: #77582f; font-weight: 600; }
+.selected .state i { background: #927044; border-color: #927044; color: #fff; }
+.locked { grid-column: 1 / -1; margin: 0; color: #77582f; font-size: 12px; }
+
+@media (max-width: 1200px) {
+  .selector { grid-template-columns: minmax(0, 1fr); }
+  .intro h2 { margin-bottom: 4px; }
+}
+
+@media (max-width: 520px) {
+  .selector { padding: 14px; gap: 12px; border: 1px solid #e9dfd2; }
+  .intro h2 { font-size: 18px; }
+  .option { flex-direction: column; align-items: stretch; padding: 8px; gap: 10px; border-radius: 13px; }
+  .option img { width: 100%; height: 110px; object-position: center 28%; border-radius: 8px; }
+  .copy { gap: 6px; }
+  .copy strong { font-size: 14px; }
+  .description { font-size: 10px; }
+}

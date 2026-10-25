@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { hairstyleDirectoryByGender, type StylingGender } from "@/lib/domain/styling-gender";
 
 export type TaskReferenceImage = {
   bytes: Buffer;
@@ -23,13 +24,16 @@ const referenceImagesByTaskType: Record<string, ReferenceImageConfig> = {
   }
 };
 
-export async function loadTaskReferenceImages(taskType: string): Promise<TaskReferenceImage[]> {
+export async function loadTaskReferenceImages(taskType: string, stylingGender: StylingGender = "male"): Promise<TaskReferenceImage[]> {
   const config = referenceImagesByTaskType[taskType];
   if (!config) return [];
+  const directory = taskType === "hairstyle_recommendation"
+    ? path.join(config.directory, hairstyleDirectoryByGender[stylingGender])
+    : config.directory;
 
   return Promise.all(
     config.fileNames.map(async (fileName) => ({
-      bytes: await readFile(path.join(process.cwd(), "prompt", config.directory, fileName)),
+      bytes: await readFile(path.join(process.cwd(), "prompt", directory, fileName)),
       fileName,
       mimeType: mimeTypeFromFileName(fileName)
     }))

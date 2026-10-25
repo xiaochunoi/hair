@@ -1,5 +1,6 @@
 import type { Asset, GenerateJob, GenerateTaskItem, GenerationOutput, Order } from "@prisma/client";
 import { publicAssetUrl } from "@/lib/http";
+import { readStylingGender } from "@/lib/domain/styling-gender";
 import { isGeneratedAssetExpired, publicGeneratedAssetExpiresAt } from "@/lib/services/generated-asset-retention";
 
 type JobWithRelations = GenerateJob & {
@@ -11,6 +12,7 @@ type JobWithRelations = GenerateJob & {
 export function serializeJob(job: JobWithRelations) {
   return {
     ...job,
+    stylingGender: readStylingGender(job.tasks[0]?.inputJson),
     tasks: job.tasks.map((task) => serializeTask(task)),
     outputs: job.outputs.map((output) => serializeOutput(output)),
     runState: getJobRunState(job)

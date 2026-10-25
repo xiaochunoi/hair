@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useGeneration } from "@/app/generation/GenerationProvider";
 import type { JobDetail, Task } from "@/app/generation/types";
+import type { StylingGender } from "@/lib/domain/styling-gender";
 import {
   buildInitialVisualProgress,
   getBackendTaskProgress,
@@ -54,6 +55,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const [user, setUser] = useState<User | null>(null);
   const [authLoaded, setAuthLoaded] = useState(false);
   const [photoSlots, setPhotoSlots] = useState(initialPhotoSlots);
+  const [selectedGender, setSelectedGender] = useState<StylingGender>("male");
+  const stylingGender = isGeneratingJob && activeJob ? activeJob.stylingGender ?? "male" : selectedGender;
   const [activeReportIndex, setActiveReportIndex] = useState(0);
   const [visualTaskProgress, setVisualTaskProgress] = useState<Record<string, number>>({});
   const [memoryJobs, setMemoryJobs] = useState<JobDetail[]>([]);
@@ -99,7 +102,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
       router.push(loginHref);
       return;
     }
-    const result = await startGeneration(files);
+    const result = await startGeneration(files, stylingGender);
     if (result === "recharge_required") {
       setRechargeAttempt((current) => current + 1);
       setRechargeRequired(true);
@@ -112,7 +115,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setShowRechargeLink(false);
     setMessage("充值成功，正在开始生成报告...");
     await loadCurrentUser();
-    const result = await startGeneration(files);
+    const result = await startGeneration(files, stylingGender);
     if (result === "recharge_required") {
       setRechargeAttempt((current) => current + 1);
       setRechargeRequired(true);
@@ -256,6 +259,15 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setRechargeRequired(false);
   }
 
+  useEffect(() => {
+    if (activeJob) setSelectedGender(activeJob.stylingGender ?? "male");
+  }, [activeJob?.id]);
+
+  function updateStylingGender(gender: StylingGender) {
+    if (isJobLocked) return;
+    setSelectedGender(gender);
+  }
+
   function updatePhotoSlot(key: UploadSlotKey, selected: FileList | null) {
     if (isJobLocked) {
       setMessage(uploadLockedMessage);
@@ -343,6 +355,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setActiveReportIndex,
     showRechargeLink,
     slotPreviews,
+    stylingGender,
+    updateStylingGender,
     sortedTasks,
     taskProgressList,
     total,

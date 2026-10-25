@@ -1,3 +1,5 @@
+import type { StylingGender } from "@/lib/domain/styling-gender";
+
 export type CreatedOrder = {
   order: { id: string; orderNo: string; amountFen: number; status: string };
   job: JobDetail;
@@ -19,6 +21,7 @@ export type JobRunState = {
 };
 
 export type JobDetail = {
+  stylingGender?: StylingGender;
   id: string;
   status: string;
   completedTasks: number;

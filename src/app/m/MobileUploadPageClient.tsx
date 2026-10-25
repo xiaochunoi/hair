@@ -4,6 +4,7 @@ import Link from "next/link";
 import QuickRechargeButton from "@/app/recharge/QuickRechargeButton";
 import { REFERRAL_REGISTRATIONS_PER_REWARD } from "@/lib/billing/packages";
 import { useUploadGenerationController } from "@/app/upload/useUploadGenerationController";
+import StylingGenderSelector from "@/app/upload/StylingGenderSelector";
 import { formatDateTime, getDisplayTaskName, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "@/app/upload/uploadShared";
 import styles from "./MobileUploadPage.module.css";
 
@@ -52,6 +53,8 @@ export default function MobileUploadPageClient() {
     setActiveReportIndex,
     showRechargeLink,
     slotPreviews,
+    stylingGender,
+    updateStylingGender,
     sortedTasks,
     taskProgressList,
     total,
@@ -84,6 +87,8 @@ export default function MobileUploadPageClient() {
           <Link className={styles.loginButton} href={loginHref}>登录</Link>
         )}
       </header>
+
+      <StylingGenderSelector value={stylingGender} disabled={isJobLocked} onChange={updateStylingGender} />
 
       <section className={styles.heroCard}>
         <span className={styles.badge}>9:16 竖版 · 5张报告</span>

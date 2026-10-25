@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { REFERRAL_REGISTRATIONS_PER_REWARD, SINGLE_GENERATION_PACKAGE_AMOUNT_FEN, SINGLE_GENERATION_PACKAGE_GENERATION_COUNT, SINGLE_GENERATION_PACKAGE_IMAGE_COUNT } from "@/lib/billing/packages";
 import { useUploadGenerationController } from "./useUploadGenerationController";
+import StylingGenderSelector from "./StylingGenderSelector";
 import QuickRechargeButton from "@/app/recharge/QuickRechargeButton";
 import { formatDateTime, getDisplayTaskName, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "./uploadShared";
 
@@ -48,6 +49,8 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
     setActiveReportIndex,
     showRechargeLink,
     slotPreviews,
+    stylingGender,
+    updateStylingGender,
     sortedTasks,
     taskProgressList,
     total,
@@ -104,6 +107,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
 
       <section className="layout-top">
         <section className="panel upload-panel">
+          <StylingGenderSelector value={stylingGender} disabled={isJobLocked} onChange={updateStylingGender} />
           <div className="section-head">
             <div>
               <span className="mini-badge">9:16 竖版 · 5张报告</span>

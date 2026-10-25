@@ -11,6 +11,7 @@ import { refreshJobProgress } from "@/lib/services/order-service";
 import { generatedAssetExpiresAt } from "@/lib/services/generated-asset-retention";
 import { putObject } from "@/lib/storage";
 import { loadReportTemplate } from "@/lib/templates/report-template";
+import { readStylingGender } from "@/lib/domain/styling-gender";
 
 const workerId = `worker-${process.pid}-${Date.now()}`;
 const defaultTaskTimeoutMs = 5 * 60_000;
@@ -185,13 +186,14 @@ export async function runTask(taskId: string, userId?: string) {
   try {
     await prisma.taskEvent.create({ data: { jobId: task.jobId, taskId: task.id, type: "started", payloadJson: { workerId } } });
 
-    const template = await loadReportTemplate(task.taskType);
+    const stylingGender = readStylingGender(task.inputJson);
+    const template = await loadReportTemplate(task.taskType, stylingGender);
     await prisma.taskEvent.create({ data: { jobId: task.jobId, taskId: task.id, type: "template_loaded", payloadJson: { templateId: template.template_id } } });
 
     const sourceAssetIds = selectSourceAssetIdsForTask(task.taskType, task.job.order);
     const sourceAssets = await loadAssetsInOrder(sourceAssetIds, task.job.userId);
     if (sourceAssets.length === 0) throw new Error("缺少源照片资产，无法生成报告图");
-    const referenceImages = await loadTaskReferenceImages(task.taskType);
+    const referenceImages = await loadTaskReferenceImages(task.taskType, stylingGender);
 
     const renderedPrompt = buildRenderedPrompt(template, task.job.order, sourceAssets, []);
 

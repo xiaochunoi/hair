@@ -1,10 +1,12 @@
 import type { CreatedOrder, JobDetail, RunJobResponse } from "./types";
+import type { StylingGender } from "@/lib/domain/styling-gender";
 
-export async function createGenerationOrder(files: File[]) {
+export async function createGenerationOrder(files: File[], stylingGender: StylingGender = "male") {
   if (files.length !== 2) throw new Error("必须上传两张照片：大头照和全身照各一张。");
   const form = new FormData();
   form.append("headshot", files[0]);
   form.append("fullBody", files[1]);
+  form.append("stylingGender", stylingGender);
 
   const response = await fetch("/api/orders", { method: "POST", body: form });
   const data: CreatedOrder & { message?: string; code?: string } = await response.json();

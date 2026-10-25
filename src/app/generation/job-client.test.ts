@@ -12,6 +12,17 @@ describe("generation photo submission", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("submits the selected female styling plan", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ order: { id: "order" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await createGenerationOrder([
+      new File(["head"], "head.png", { type: "image/png" }),
+      new File(["full"], "full.png", { type: "image/png" })
+    ], "female");
+    const form = fetchMock.mock.calls[0][1].body as FormData;
+    expect(form.get("stylingGender")).toBe("female");
+  });
+
   it("submits both photo slots with their correct roles", async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ order: { id: "order" } }));
     vi.stubGlobal("fetch", fetchMock);
@@ -22,6 +33,7 @@ describe("generation photo submission", () => {
     const form = fetchMock.mock.calls[0][1].body as FormData;
     expect((form.get("headshot") as File).name).toBe("head.png");
     expect((form.get("fullBody") as File).name).toBe("full.png");
-    expect([...form.keys()]).toEqual(["headshot", "fullBody"]);
+    expect(form.get("stylingGender")).toBe("male");
+    expect([...form.keys()]).toEqual(["headshot", "fullBody", "stylingGender"]);
   });
 });

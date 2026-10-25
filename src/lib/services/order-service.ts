@@ -7,6 +7,7 @@ import { refundOrderUnusedCredits, reserveGenerationCredits } from "@/lib/servic
 import { classifySourceAssets, selectPrimaryAssets, type ClassifiedSourceAsset } from "@/lib/vision/photo-classifier";
 import { extensionFromMime } from "@/lib/storage/local-storage";
 import { putObject } from "@/lib/storage";
+import type { StylingGender } from "@/lib/domain/styling-gender";
 
 const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -60,6 +61,7 @@ export async function saveSourceAsset(input: {
 export async function createGenerationOrderWithPhotos(input: {
   sourceAssetIds: string[];
   userId: string;
+  stylingGender?: StylingGender;
 }) {
   if (input.sourceAssetIds.length !== 2) {
     throw new Error("必须上传两张照片：大头照和全身照各一张。");
@@ -84,7 +86,8 @@ export async function createGenerationOrderWithPhotos(input: {
     headshotAssetId: primary.headshotAssetId,
     halfBodyAssetId: primary.halfBodyAssetId,
     fullBodyAssetId: primary.fullBodyAssetId,
-    userId: input.userId
+    userId: input.userId,
+    stylingGender: input.stylingGender
   });
 }
 
@@ -102,6 +105,7 @@ export async function createOrderWithTasks(input: {
   halfBodyAssetId?: string | null;
   fullBodyAssetId?: string | null;
   userId: string;
+  stylingGender?: StylingGender;
 }) {
   const orderNo = createOrderNo();
   const sourceAssetIds = input.sourceAssets?.map((asset) => asset.assetId) ?? [input.headshotAssetId, input.halfBodyAssetId, input.fullBodyAssetId].filter(Boolean) as string[];
@@ -167,6 +171,7 @@ export async function createOrderWithTasks(input: {
             dependencyJson: task.dependencies,
             creditCost: IMAGE_CREDIT_COST,
             inputJson: {
+              stylingGender: input.stylingGender ?? "male",
               requiredAssets: task.dependencies,
               sourceAssets: input.sourceAssets ?? [],
               primaryAssets: {

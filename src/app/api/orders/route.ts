@@ -16,6 +16,10 @@ export async function POST(request: NextRequest) {
       return jsonError("系统正在更新，当前已暂停创建新的生成任务。", 503, "GENERATION_MAINTENANCE");
     }
     const form = await request.formData();
+    const stylingGender = form.get("stylingGender") ?? "male";
+    if (stylingGender !== "male" && stylingGender !== "female") {
+      throw new Error("请选择男士或女士形象方案。");
+    }
     const photos = readPhotoFiles(form);
     if (photos.length !== 2) {
       throw new Error("必须上传两张照片：大头照和全身照各一张。");
@@ -36,7 +40,8 @@ export async function POST(request: NextRequest) {
 
     const { order, job } = await createGenerationOrderWithPhotos({
       sourceAssetIds: assets.map((asset) => asset.id),
-      userId: user.id
+      userId: user.id,
+      stylingGender
     });
 
     const fullJob = await prisma.generateJob.findUniqueOrThrow({
