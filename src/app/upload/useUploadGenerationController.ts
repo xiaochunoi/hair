@@ -131,6 +131,27 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   }, []);
 
   useEffect(() => {
+    if (!user) return;
+
+    let refreshing = false;
+    const refreshFromServer = async () => {
+      if (refreshing || document.visibilityState !== "visible") return;
+      refreshing = true;
+      try {
+        await loadCurrentJob();
+      } finally {
+        refreshing = false;
+      }
+    };
+    const timer = window.setInterval(() => void refreshFromServer(), 5000);
+    document.addEventListener("visibilitychange", refreshFromServer);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshFromServer);
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
     return () => {
       slotPreviews.forEach((slot) => {
         if (slot.url) URL.revokeObjectURL(slot.url);
@@ -211,7 +232,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setMemoryLoading(true);
     setMemoryError("");
     try {
-      const response = await fetch("/api/jobs/history");
+      const response = await fetch("/api/jobs/history", { cache: "no-store" });
       const data: JobHistoryResponse & { message?: string } = await response.json();
       if (!response.ok) throw new Error(data.message ?? "读取记忆库失败");
       setMemoryJobs(data.jobs);

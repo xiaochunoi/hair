@@ -16,14 +16,14 @@ export async function createGenerationOrder(files: File[]) {
 }
 
 export async function fetchJob(jobId: string) {
-  const response = await fetch(`/api/jobs/${jobId}`);
+  const response = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
   const data: JobDetail & { message?: string } = await response.json();
   if (!response.ok) throw new Error(data.message ?? "刷新任务失败");
   return data;
 }
 
 export async function fetchCurrentJob() {
-  const response = await fetch("/api/jobs/current");
+  const response = await fetch("/api/jobs/current", { cache: "no-store" });
   const data: { job: JobDetail | null; message?: string } = await response.json();
   if (!response.ok) throw new Error(data.message ?? "读取当前生成任务失败");
   return data.job;

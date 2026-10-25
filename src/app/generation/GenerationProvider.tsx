@@ -211,6 +211,11 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
   async function loadCurrentJob() {
     const currentJob = await fetchCurrentJob();
     if (!currentJob) return null;
+    if (activeJobIdRef.current === currentJob.id) {
+      setJob(currentJob);
+      if (isTerminalJob(currentJob)) finishByJob(currentJob);
+      return currentJob;
+    }
     hydrateJob(currentJob);
     return currentJob;
   }

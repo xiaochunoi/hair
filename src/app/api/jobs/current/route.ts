@@ -40,7 +40,7 @@ export async function GET() {
     const completedJob = await prisma.generateJob.findFirst({
       where: {
         userId: user.id,
-        status: JobStatus.completed,
+        status: { in: [JobStatus.completed, JobStatus.success] },
         outputs: { some: { asset: liveGeneratedAssetWhere() } }
       },
       include: jobInclude,
