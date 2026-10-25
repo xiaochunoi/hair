@@ -1,7 +1,9 @@
-import { Prisma } from "@prisma/client";
+import { CreditLedgerType, OrderStatus, Prisma } from "@prisma/client";
 import { isAuthRequiredError, isForbiddenError, requireSuperAdminUser } from "@/lib/auth/current-user";
 import { prisma } from "@/lib/db/prisma";
 import { jsonError } from "@/lib/http";
+import { IMAGE_CREDIT_COST } from "@/lib/billing/packages";
+import { REPORT_TASKS } from "@/lib/domain/status";
 import { getBusinessHour } from "@/lib/analytics/business-time";
 
 const ONLINE_WINDOW_MS = 2 * 60 * 1000;
@@ -20,12 +22,16 @@ export async function GET() {
     const oneHourAgo = new Date(now.getTime() - HOUR_MS);
     const oneDayAgo = new Date(now.getTime() - ONE_DAY_MS);
 
-    const [onlineVisitors, activeGenerating, startedTasks, activities] = await Promise.all([
+    const [onlineVisitors, activeGenerating, generationOrders, generatedImageEvents, activities] = await Promise.all([
       prisma.visitorHeartbeat.count({ where: { lastSeenAt: { gte: onlineSince } } }),
       prisma.generateJob.count({ where: { status: { in: ["pending", "processing"] } } }),
-      prisma.generateTaskItem.findMany({
-        where: { startedAt: { gte: oneDayAgo } },
-        select: { startedAt: true, job: { select: { userId: true } } }
+      prisma.order.findMany({
+        where: { paidAt: { gte: oneDayAgo }, userId: { not: null } },
+        select: { id: true, paidAt: true, completedAt: true, status: true, creditCaptured: true, userId: true }
+      }),
+      prisma.creditLedger.findMany({
+        where: { type: CreditLedgerType.generation_capture, createdAt: { gte: oneDayAgo } },
+        select: { createdAt: true, orderId: true }
       }),
       prisma.$queryRaw<Array<{ visitorId: string; userId: string | null; occurredAt: Date }>>(
         Prisma.sql`SELECT "visitorId", "userId", "occurredAt" FROM "UsageActivity" WHERE "occurredAt" >= ${oneDayAgo}`
@@ -39,21 +45,35 @@ export async function GET() {
       twentyFourHours: countUniqueVisitorsSince(activities, oneDayAgo)
     };
 
-    const generationUserIds = new Set(startedTasks.flatMap((task) => task.job.userId ? [task.job.userId] : []));
+    const generationUserIds = new Set(generationOrders.flatMap((order) => order.userId ? [order.userId] : []));
     const hourlyCounts = Array.from({ length: 24 }, (_, hour) => ({
       hour,
       label: `${String(hour).padStart(2, "0")}:00`,
       users: 0,
-      generations: 0
+      generationBatches: 0,
+      generatedImages: 0
     }));
     const usersByHour = Array.from({ length: 24 }, () => new Set<string>());
 
     for (const activity of activities) {
       usersByHour[getBusinessHour(activity.occurredAt)].add(activity.userId ?? activity.visitorId);
     }
-    for (const task of startedTasks) {
-      if (!task.job.userId || !task.startedAt) continue;
-      hourlyCounts[getBusinessHour(task.startedAt)].generations += 1;
+    for (const order of generationOrders) {
+      if (!order.userId || !order.paidAt) continue;
+      hourlyCounts[getBusinessHour(order.paidAt)].generationBatches += 1;
+    }
+    const imageEventCountsByOrder = new Map<string, number>();
+    for (const event of generatedImageEvents) {
+      hourlyCounts[getBusinessHour(event.createdAt)].generatedImages += 1;
+      if (event.orderId) imageEventCountsByOrder.set(event.orderId, (imageEventCountsByOrder.get(event.orderId) ?? 0) + 1);
+    }
+    for (const order of generationOrders) {
+      if (order.status !== OrderStatus.completed || !order.completedAt) continue;
+      const expectedImages = order.creditCaptured > 0
+        ? Math.max(1, Math.round(order.creditCaptured / IMAGE_CREDIT_COST))
+        : REPORT_TASKS.length;
+      const missingImageEvents = Math.max(0, expectedImages - (imageEventCountsByOrder.get(order.id) ?? 0));
+      hourlyCounts[getBusinessHour(order.completedAt)].generatedImages += missingImageEvents;
     }
     for (const [hour, userIds] of usersByHour.entries()) hourlyCounts[hour].users = userIds.size;
 
@@ -68,7 +88,8 @@ export async function GET() {
       timeZones: timeZones.map((label, index) => ({
         label,
         users: hourlyCounts.slice(index * 6, index * 6 + 6).reduce((total, row) => total + row.users, 0),
-        generations: hourlyCounts.slice(index * 6, index * 6 + 6).reduce((total, row) => total + row.generations, 0)
+        generationBatches: hourlyCounts.slice(index * 6, index * 6 + 6).reduce((total, row) => total + row.generationBatches, 0),
+        generatedImages: hourlyCounts.slice(index * 6, index * 6 + 6).reduce((total, row) => total + row.generatedImages, 0)
       }))
     });
   } catch (error) {

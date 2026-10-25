@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth/email-verification";
 import { sendRegistrationVerificationCode } from "@/lib/email/mailer";
 import { findActivePartnerLink, PARTNER_ATTRIBUTION_DAYS, readAttributionCandidate } from "@/lib/partner/affiliate";
+import { activePartnerWhere } from "@/lib/partner/lifecycle";
 
 export async function POST(request: Request) {
   try {
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     const codeLink = partnerCode ? await findActivePartnerLink(prisma, partnerCode) : null;
     if (partnerCode && !codeLink) return jsonError("推广链接已失效，请通过主播最新链接重新进入。", 400, "PARTNER_LINK_INVALID");
     const cookieLink = partnerCandidate
-      ? await prisma.partnerLink.findFirst({ where: { id: partnerCandidate.linkId, status: "active", partner: { status: "active" } }, select: { id: true } })
+      ? await prisma.partnerLink.findFirst({ where: { id: partnerCandidate.linkId, status: "active", partner: activePartnerWhere(now) }, select: { id: true } })
       : null;
     if (codeLink && cookieLink && codeLink.id !== cookieLink.id) return jsonError("推广来源不一致，请关闭页面后通过主播链接重新进入。", 400, "PARTNER_SOURCE_CONFLICT");
     const activePartnerLink = codeLink ?? cookieLink;

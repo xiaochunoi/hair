@@ -9,7 +9,36 @@ import {
   WITHDRAWAL_MATURITY_MS
 } from "./affiliate";
 
+import {
+  getPartnerEffectiveStatus,
+  isPartnerCooperationActive,
+  validatePartnerSchedule
+} from "./lifecycle";
+
 afterEach(() => vi.useRealTimers());
+
+describe("partner lifecycle", () => {
+  const base = { status: "active" as const, startsAt: new Date("2026-10-01T00:00:00Z"), endsAt: new Date("2026-11-01T00:00:00Z") };
+
+  it("distinguishes future, active, paused, expired, and terminated cooperation", () => {
+    expect(getPartnerEffectiveStatus(base, new Date("2026-09-30T23:59:59Z"))).toBe("pending");
+    expect(getPartnerEffectiveStatus(base, new Date("2026-10-01T00:00:00Z"))).toBe("active");
+    expect(getPartnerEffectiveStatus({ ...base, status: "paused" }, new Date("2026-10-15T00:00:00Z"))).toBe("paused");
+    expect(getPartnerEffectiveStatus(base, new Date("2026-11-01T00:00:00Z"))).toBe("expired");
+    expect(getPartnerEffectiveStatus({ ...base, status: "terminated" }, new Date("2026-10-15T00:00:00Z"))).toBe("terminated");
+  });
+
+  it("allows open-ended cooperation only after its start time", () => {
+    const openEnded = { ...base, endsAt: null };
+    expect(isPartnerCooperationActive(openEnded, new Date("2026-09-30T23:59:59Z"))).toBe(false);
+    expect(isPartnerCooperationActive(openEnded, new Date("2027-10-01T00:00:00Z"))).toBe(true);
+  });
+
+  it("rejects a cooperation end time that is not after the start time", () => {
+    expect(() => validatePartnerSchedule(base.startsAt, base.startsAt)).toThrow("必须晚于开始时间");
+    expect(() => validatePartnerSchedule(base.startsAt, new Date("2026-09-30T00:00:00Z"))).toThrow("必须晚于开始时间");
+  });
+});
 
 describe("partner attribution renewal", () => {
   function clientFor(existing: Record<string, unknown> | null) {

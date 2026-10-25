@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { PartnerCommissionMode, Prisma, PrismaClient } from "@prisma/client";
 import { assertValidEmail, normalizeEmail } from "@/lib/auth/password";
+import { activePartnerWhere, isPartnerCooperationActive } from "@/lib/partner/lifecycle";
 import { cookies } from "next/headers";
 
 export const PARTNER_ATTRIBUTION_COOKIE = "partner_attribution";
@@ -169,9 +170,10 @@ export function hashVisitorToken(token: string) {
 }
 
 export async function findActivePartnerLink(client: DbClient, code: string) {
+  const now = new Date();
   return client.partnerLink.findFirst({
-    where: { code: code.trim().toUpperCase(), status: "active", partner: { status: "active" } },
-    include: { partner: { select: { id: true, status: true } } }
+    where: { code: code.trim().toUpperCase(), status: "active", partner: activePartnerWhere(now) },
+    include: { partner: { select: { id: true, status: true, startsAt: true, endsAt: true } } }
   });
 }
 
@@ -183,7 +185,7 @@ export async function createPartnerAttribution(client: Prisma.TransactionClient,
   if (input.candidateExpiresAt && input.candidateExpiresAt <= now) return null;
 
   const link = await client.partnerLink.findFirst({
-    where: { id: input.partnerLinkId, status: "active", partner: { status: "active" } },
+    where: { id: input.partnerLinkId, status: "active", partner: activePartnerWhere(now) },
     select: { id: true, partnerId: true }
   });
   if (!link) return null;
@@ -232,9 +234,10 @@ export async function createCommissionForPaidRecharge(tx: Prisma.TransactionClie
     where: { userId: input.customerUserId },
     include: { partner: true, partnerLink: true }
   });
-  if (!attribution || attribution.status === "expired" || attribution.partner.status !== "active") return null;
+  if (!attribution || attribution.status === "expired") return null;
 
   const now = new Date();
+  if (!isPartnerCooperationActive(attribution.partner, now)) return null;
   if (attribution.status === "pending" && attribution.candidateExpiresAt <= now) {
     await tx.partnerAttribution.update({ where: { id: attribution.id }, data: { status: "expired" } });
     return null;

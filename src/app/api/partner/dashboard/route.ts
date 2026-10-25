@@ -1,6 +1,7 @@
 import { isAuthRequiredError, requireCurrentUser } from "@/lib/auth/current-user";
 import { jsonError } from "@/lib/http";
 import { maskEmail } from "@/lib/partner/affiliate";
+import { getPartnerEffectiveStatus } from "@/lib/partner/lifecycle";
 import { prisma } from "@/lib/db/prisma";
 import { getPartnerWithdrawalAvailability } from "@/lib/services/partner-withdrawal-service";
 import { REFERRAL_REGISTRATIONS_PER_REWARD } from "@/lib/billing/packages";
@@ -41,6 +42,10 @@ export async function GET() {
         name: partner.name,
         platform: partner.platform,
         status: partner.status,
+        effectiveStatus: getPartnerEffectiveStatus(partner),
+        startsAt: partner.startsAt,
+        endsAt: partner.endsAt,
+        terminatedAt: partner.terminatedAt,
         commissionMode: partner.commissionMode,
         fixedCommissionFen: partner.fixedCommissionFen,
         commissionRateBasisPts: partner.commissionRateBasisPts,

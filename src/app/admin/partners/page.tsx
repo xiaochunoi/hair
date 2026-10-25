@@ -23,6 +23,9 @@ type Partner = {
   contactInfo: string | null;
   userEmail: string | null;
   status: "active" | "paused" | "terminated";
+  effectiveStatus: "pending" | "active" | "paused" | "expired" | "terminated";
+  startsAt: string;
+  endsAt: string | null;
   commissionMode: "fixed" | "percentage";
   fixedCommissionFen: number;
   commissionRateBasisPts: number;
@@ -46,7 +49,7 @@ export default function PartnerAdminPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [metric, setMetric] = useState<"gmv" | "commission">("gmv");
-  const [form, setForm] = useState({ name: "", platform: "", contactInfo: "", accountEmail: "", commissionMode: "fixed" as "fixed" | "percentage", fixedAmountYuan: "10", percentage: "10" });
+  const [form, setForm] = useState(() => ({ name: "", platform: "", contactInfo: "", accountEmail: "", commissionMode: "fixed" as "fixed" | "percentage", fixedAmountYuan: "10", percentage: "10", startsAt: dateTimeLocal(new Date()), endsAt: dateTimeLocal(addDays(new Date(), 30)), isLongTerm: false }));
   const [creating, setCreating] = useState(false);
   const [accountValidation, setAccountValidation] = useState<PartnerAccountValidation>({ state: "idle", message: "请输入主播已注册的网站邮箱后进行校验。" });
   const [partnerQuery, setPartnerQuery] = useState("");
@@ -145,11 +148,11 @@ export default function PartnerAdminPage() {
       const response = await fetch("/api/admin/partners", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...form, fixedCommissionFen, commissionRateBasisPts })
+        body: JSON.stringify({ ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: form.isLongTerm ? null : new Date(form.endsAt).toISOString(), fixedCommissionFen, commissionRateBasisPts })
       });
       const data = await response.json() as { message?: string };
       if (!response.ok) throw new Error(data.message ?? "创建主播失败");
-      setForm({ name: "", platform: "", contactInfo: "", accountEmail: "", commissionMode: "fixed", fixedAmountYuan: "10", percentage: "10" });
+      setForm({ name: "", platform: "", contactInfo: "", accountEmail: "", commissionMode: "fixed", fixedAmountYuan: "10", percentage: "10", startsAt: dateTimeLocal(new Date()), endsAt: dateTimeLocal(addDays(new Date(), 30)), isLongTerm: false });
       setAccountValidation({ state: "idle", message: "请输入下一位主播已注册的网站邮箱后进行校验。" });
       setMessage("主播已创建，默认推广链接已生成。");
       await reload();
@@ -214,6 +217,7 @@ export default function PartnerAdminPage() {
           <label>联系方式<input className="input" maxLength={200} value={form.contactInfo} onChange={(event) => setForm({ ...form, contactInfo: event.target.value })} placeholder="用于内部沟通" /></label>
           <label>主播网站账号邮箱（必填）<input className="input" required type="email" value={form.accountEmail} onChange={(event) => { setForm({ ...form, accountEmail: event.target.value }); setAccountValidation({ state: "idle", message: "邮箱已变更，请重新校验。" }); }} onBlur={() => void validatePartnerAccount()} placeholder="主播已注册的网站邮箱" /><small className="field-help">系统会校验该邮箱已注册、已完成邮箱验证且未绑定其他主播。创建后绑定永久固定，不能更换。</small></label>
           <div className={`account-validation ${accountValidation.state}`} aria-live="polite">{accountValidation.state === "checking" ? "校验中：" : accountValidation.state === "eligible" ? "✓ " : accountValidation.state === "invalid" ? "✕ " : ""}{accountValidation.message}{accountValidation.state === "eligible" && accountValidation.email ? <small>账号：{accountValidation.email} · 注册于 {new Date(accountValidation.createdAt ?? "").toLocaleDateString("zh-CN")}</small> : null}</div>
+          <fieldset className="commission-fieldset"><legend>合作周期</legend><label>开始时间<input className="input" required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label><label className="radio-row"><input type="checkbox" checked={form.isLongTerm} onChange={(event) => setForm({ ...form, isLongTerm: event.target.checked })} />长期合作，不设置到期时间</label>{!form.isLongTerm ? <><label>到期时间<input className="input" required type="datetime-local" min={form.startsAt} value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label><div className="lifecycle-quick-actions"><button className="btn btn-secondary" type="button" onClick={() => setForm({ ...form, endsAt: dateTimeLocal(addDays(new Date(form.startsAt), 7)) })}>7 天</button><button className="btn btn-secondary" type="button" onClick={() => setForm({ ...form, endsAt: dateTimeLocal(addDays(new Date(form.startsAt), 30)) })}>30 天</button><button className="btn btn-secondary" type="button" onClick={() => setForm({ ...form, endsAt: dateTimeLocal(addDays(new Date(form.startsAt), 90)) })}>90 天</button></div></> : null}<small className="field-help">可设置立即开始、未来开始或长期合作；到期后系统实时停止新归因和新佣金。</small></fieldset>
           <fieldset className="commission-fieldset"><legend>佣金规则</legend><label className="radio-row"><input type="radio" checked={form.commissionMode === "fixed"} onChange={() => setForm({ ...form, commissionMode: "fixed" })} />固定金额</label><label className="radio-row"><input type="radio" checked={form.commissionMode === "percentage"} onChange={() => setForm({ ...form, commissionMode: "percentage" })} />订单比例</label>{form.commissionMode === "fixed" ? <label>每笔成功订单佣金（元）<input className="input" type="number" min="0" step="0.01" value={form.fixedAmountYuan} onChange={(event) => setForm({ ...form, fixedAmountYuan: event.target.value })} /></label> : <label>订单分佣比例（%）<input className="input" type="number" min="0" max="100" step="0.01" value={form.percentage} onChange={(event) => setForm({ ...form, percentage: event.target.value })} /></label>}</fieldset>
           <button className="btn btn-primary" disabled={creating || accountValidation.state !== "eligible"}>{creating ? "创建中..." : accountValidation.state === "checking" ? "账号校验中..." : "创建主播和默认链接"}</button>
         </form>
@@ -229,7 +233,7 @@ export default function PartnerAdminPage() {
           <button className="btn btn-secondary" type="button" onClick={clearPartnerSearch} disabled={!partnerQuery && !submittedPartnerQuery}>清除</button>
           <span>{partners.length} 位匹配主播</span>
         </form>
-        <div className="table-wrap"><table className="data-table partner-list"><thead><tr><th>主播</th><th>规则</th><SortableHeader label="归因注册" field="registrations" active={sortBy} direction={sortDirection} onSort={toggleSort} /><SortableHeader label="成交订单" field="orders" active={sortBy} direction={sortDirection} onSort={toggleSort} /><SortableHeader label="成交额" field="gmv" active={sortBy} direction={sortDirection} onSort={toggleSort} /><SortableHeader label="待结算" field="pendingCommission" active={sortBy} direction={sortDirection} onSort={toggleSort} /><SortableHeader label="已结算" field="settledCommission" active={sortBy} direction={sortDirection} onSort={toggleSort} /><th>默认链接</th></tr></thead><tbody>{partners.length ? partners.map((partner) => { const link = partner.links[0]; return <tr key={partner.id}><td><strong>{partner.name}</strong><small>{partner.platform || "未填写平台"}<br />{partner.userEmail || "未绑定账号"}</small><span className={`status ${partner.status === "active" ? "status-success" : "status-pending"}`}>{statusLabel(partner.status)}</span><Link className="text-button" href={`/admin/partners/${partner.id}`}>管理详情</Link></td><td>{partner.commissionMode === "fixed" ? `固定 ${money(partner.fixedCommissionFen)}/单` : `${(partner.commissionRateBasisPts / 100).toFixed(2)}%`}</td><td>{partner.attributionCount}</td><td>{partner.commissionCount}</td><td>{money(partner.gmvFen)}</td><td>{money(partner.pendingCommissionFen)}</td><td>{money(partner.settledCommissionFen)}</td><td>{link ? <div className="link-cell"><code>{origin ? `${origin}/r/${link.code}` : `/r/${link.code}`}</code><button className="text-button" type="button" onClick={() => void copy(`${origin}/r/${link.code}`)}>复制</button></div> : "-"}</td></tr>; }) : <tr><td colSpan={8}>没有找到匹配的主播。</td></tr>}</tbody></table></div>
+        <div className="table-wrap"><table className="data-table partner-list"><thead><tr><th>主播</th><th>规则</th><SortableHeader label="归因注册" field="registrations" active={sortBy} direction={sortDirection} onSort={toggleSort} /><SortableHeader label="成交订单" field="orders" active={sortBy} direction={sortDirection} onSort={toggleSort} /><SortableHeader label="成交额" field="gmv" active={sortBy} direction={sortDirection} onSort={toggleSort} /><SortableHeader label="待结算" field="pendingCommission" active={sortBy} direction={sortDirection} onSort={toggleSort} /><SortableHeader label="已结算" field="settledCommission" active={sortBy} direction={sortDirection} onSort={toggleSort} /><th>默认链接</th></tr></thead><tbody>{partners.length ? partners.map((partner) => { const link = partner.links[0]; return <tr key={partner.id}><td><strong>{partner.name}</strong><small>{partner.platform || "未填写平台"}<br />{partner.userEmail || "未绑定账号"}</small><span className={`status ${partner.effectiveStatus === "active" ? "status-success" : partner.effectiveStatus === "terminated" || partner.effectiveStatus === "expired" ? "status-error" : "status-pending"}`}>{statusLabel(partner.effectiveStatus)}</span><small>{formatPartnerPeriod(partner.startsAt, partner.endsAt)}</small><Link className="text-button" href={`/admin/partners/${partner.id}`}>管理详情</Link></td><td>{partner.commissionMode === "fixed" ? `固定 ${money(partner.fixedCommissionFen)}/单` : `${(partner.commissionRateBasisPts / 100).toFixed(2)}%`}</td><td>{partner.attributionCount}</td><td>{partner.commissionCount}</td><td>{money(partner.gmvFen)}</td><td>{money(partner.pendingCommissionFen)}</td><td>{money(partner.settledCommissionFen)}</td><td>{link ? <div className="link-cell"><code>{origin ? `${origin}/r/${link.code}` : `/r/${link.code}`}</code><button className="text-button" type="button" onClick={() => void copy(`${origin}/r/${link.code}`)}>复制</button></div> : "-"}</td></tr>; }) : <tr><td colSpan={8}>没有找到匹配的主播。</td></tr>}</tbody></table></div>
       </section>
     </main>
   );
@@ -242,7 +246,10 @@ function SortableHeader({ label, field, active, direction, onSort }: { label: st
   return <th aria-sort={isActive ? (direction === "asc" ? "ascending" : "descending") : "none"}><button className={`sortable-header${isActive ? " active" : ""}`} type="button" onClick={() => onSort(field)}>{label}<span aria-hidden="true">{isActive ? direction === "asc" ? "↑" : "↓" : "↕"}</span></button></th>;
 }
 function money(value: number) { return `￥${(value / 100).toFixed(2)}`; }
-function statusLabel(value: Partner["status"]) { return value === "active" ? "合作中" : value === "paused" ? "已暂停" : "已终止"; }
+function statusLabel(value: Partner["effectiveStatus"]) { return value === "pending" ? "待开始" : value === "active" ? "合作中" : value === "paused" ? "已暂停" : value === "expired" ? "已到期" : "已终止"; }
+function addDays(value: Date, days: number) { const result = new Date(value); result.setDate(result.getDate() + days); return result; }
+function dateTimeLocal(value: Date) { const offset = value.getTimezoneOffset() * 60_000; return new Date(value.getTime() - offset).toISOString().slice(0, 16); }
+function formatPartnerPeriod(startsAt: string, endsAt: string | null) { return `${new Date(startsAt).toLocaleString("zh-CN", { hour12: false })} 至 ${endsAt ? new Date(endsAt).toLocaleString("zh-CN", { hour12: false }) : "长期"}`; }
 
 function TrendChart({ rows }: { rows: { label: string; value: number }[] }) {
   if (!rows.length) return <div className="trend-empty">完成推广成交后，这里会显示每日趋势。</div>;

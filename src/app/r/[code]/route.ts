@@ -10,6 +10,7 @@ import {
   serializeAttributionCandidate,
   validatePartnerLandingPath
 } from "@/lib/partner/affiliate";
+import { activePartnerWhere } from "@/lib/partner/lifecycle";
 import { prisma } from "@/lib/db/prisma";
 
 export const runtime = "nodejs";
@@ -21,9 +22,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!link) return NextResponse.redirect(new URL("/", request.url));
 
   const existingCandidate = await readAttributionCandidate();
+  const now = new Date();
   const existingLink = existingCandidate
     ? await prisma.partnerLink.findFirst({
-      where: { id: existingCandidate.linkId, status: "active", partner: { status: "active" } },
+      where: { id: existingCandidate.linkId, status: "active", partner: activePartnerWhere(now) },
       select: { id: true, code: true, landingPath: true }
     })
     : null;

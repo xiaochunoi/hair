@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import AdminOperationsPanel from "./AdminOperationsPanel";
+import AdminAnnouncementPanel from "./AdminAnnouncementPanel";
 
 type CurrentUser = { id: string; email: string; role?: string; unlimitedGenerations?: boolean; isSuperAdmin?: boolean };
 
@@ -184,6 +185,8 @@ export default function AdminPage() {
       </section>
 
       <AdminOperationsPanel />
+
+      <AdminAnnouncementPanel />
 
       <section className="panel admin-toolbar">
         <form onSubmit={searchUsers}>

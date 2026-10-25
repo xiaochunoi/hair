@@ -7,10 +7,14 @@ import { assertCanReserveGeneration, isInsufficientGenerationEntitlementError } 
 import { serializeJob } from "@/lib/services/job-serializer";
 import { PACKAGE_CREDIT_COST } from "@/lib/billing/packages";
 import { SOURCE_PHOTO_KINDS, type SourcePhotoKind } from "@/lib/domain/status";
+import { isGenerationMaintenanceEnabled } from "@/lib/generation/maintenance";
 
 export async function POST(request: NextRequest) {
   try {
     const user = await requireCurrentUser();
+    if (await isGenerationMaintenanceEnabled()) {
+      return jsonError("系统正在更新，当前已暂停创建新的生成任务。", 503, "GENERATION_MAINTENANCE");
+    }
     const form = await request.formData();
     const photos = readPhotoFiles(form);
     if (photos.length !== 2) {

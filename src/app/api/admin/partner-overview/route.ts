@@ -14,8 +14,9 @@ export async function GET(request: NextRequest) {
     const createdAt = { ...(start ? { gte: start } : {}), ...(end ? { lte: end } : {}) };
     const partnerFilter = partnerId ? { partnerId } : {};
 
+    const now = new Date();
     const [activePartners, links, clicks, attributions, commissionGroups] = await Promise.all([
-      prisma.partner.count({ where: { status: "active" } }),
+      prisma.partner.count({ where: { status: "active", startsAt: { lte: now }, OR: [{ endsAt: null }, { endsAt: { gt: now } }] } }),
       prisma.partnerLink.count({ where: partnerId ? { partnerId } : {} }),
       prisma.partnerClick.count({ where: { ...(partnerId ? { partnerLink: { partnerId } } : {}), ...(Object.keys(createdAt).length ? { createdAt } : {}) } }),
       prisma.partnerRegistration.count({ where: { ...partnerFilter, ...(Object.keys(createdAt).length ? { createdAt } : {}) } }),

@@ -157,39 +157,59 @@ enum EmailVerificationPurpose {
   password_reset
 }
 
+model SiteAnnouncement {
+  id                   String   @id @default("main")
+  enabled              Boolean  @default(false)
+  showFeature          Boolean  @default(false)
+  featureTitle         String   @default("新功能上线")
+  featureBody          String   @default("现在支持生成发型、眼镜、穿搭等多种形象报告，效果更真实，快来试试吧！")
+  showMaintenance      Boolean  @default(false)
+  maintenanceTitle     String   @default("系统维护通知")
+  maintenanceBody      String   @default("预计 10 月 26 日 02:00 - 04:00 进行系统维护，期间可能无法生成图片，敬请谅解。")
+  showThanks           Boolean  @default(false)
+  thanksTitle          String   @default("感谢大家的支持")
+  thanksBody           String   @default("感谢每一位用户的使用和反馈，你的支持是我们持续优化的动力！")
+  generationMaintenanceEnabled Boolean @default(false)
+  generationMaintenanceTitle   String  @default("系统更新准备中")
+  generationMaintenanceBody    String  @default("为了发布新的功能，当前已暂停创建新的生成任务。\n\n正在生成的用户无需担心，已有任务会继续运行直至完成。系统将在全部任务处理完成后开始更新。")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
 model SessionUser {
-  id                   String    @id @default(cuid())
-  email                String?   @unique
+  id                   String        @id @default(cuid())
+  email                String?       @unique
   passwordHash         String?
   emailVerifiedAt      DateTime?
   displayName          String?
-  role                 UserRole  @default(user)
-  unlimitedGenerations Boolean   @default(false)
-  referralCode         String?   @unique
+  role                 UserRole      @default(user)
+  unlimitedGenerations Boolean       @default(false)
+  referralCode         String?       @unique
   referredByUserId     String?
   referredByUser       SessionUser?  @relation("UserReferrals", fields: [referredByUserId], references: [id])
   referredUsers        SessionUser[] @relation("UserReferrals")
   lastLoginAt          DateTime?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
 
-  assets                Asset[]
-  orders                Order[]
-  jobs                  GenerateJob[]
-  sessions              AuthSession[]
-  creditAccount         UserCreditAccount?
-  rechargeOrders        RechargeOrder[]
-  creditLedger          CreditLedger[]
-  referralRewardsSent   ReferralReward[] @relation("ReferralInviter")
-  referralRewardsEarned ReferralReward[] @relation("ReferralInvitee")
-  partnerProfile        Partner?         @relation("PartnerAccount")
-  partnerAttribution    PartnerAttribution?
-  partnerRegistration   PartnerRegistration?
+  assets                     Asset[]
+  orders                     Order[]
+  jobs                       GenerateJob[]
+  sessions                   AuthSession[]
+  creditAccount              UserCreditAccount?
+  rechargeOrders             RechargeOrder[]
+  creditLedger               CreditLedger[]
+  referralRewardsSent        ReferralReward[]            @relation("ReferralInviter")
+  referralRewardsEarned      ReferralReward[]            @relation("ReferralInvitee")
+  partnerProfile             Partner?                    @relation("PartnerAccount")
+  partnerAttribution         PartnerAttribution?
+  partnerRegistration        PartnerRegistration?
   partnerRegistrationRewards PartnerRegistrationReward[] @relation("PartnerRegistrationRewardInvitee")
-  partnerCommissions    PartnerCommission[] @relation("PartnerCustomer")
-  createdSettlements    PartnerSettlement[] @relation("PartnerSettlementCreator")
-  reviewedSettlements   PartnerSettlement[] @relation("PartnerSettlementReviewer")
-  paidSettlements       PartnerSettlement[] @relation("PartnerSettlementPayer")
+  partnerCommissions         PartnerCommission[]         @relation("PartnerCustomer")
+  createdSettlements         PartnerSettlement[]         @relation("PartnerSettlementCreator")
+  reviewedSettlements        PartnerSettlement[]         @relation("PartnerSettlementReviewer")
+  paidSettlements            PartnerSettlement[]         @relation("PartnerSettlementPayer")
+  partnerLifecycleEvents     PartnerLifecycleEvent[]     @relation("PartnerLifecycleActor")
 
   @@index([referredByUserId])
 }
@@ -230,21 +250,21 @@ model UsageActivity {
 }
 
 model EmailVerificationCode {
-  id           String                   @id @default(cuid())
-  email        String
-  purpose      EmailVerificationPurpose @default(register)
-  codeHash     String
-  passwordHash String?
-  referralCode String?
-  partnerLinkId String?
+  id                        String                   @id @default(cuid())
+  email                     String
+  purpose                   EmailVerificationPurpose @default(register)
+  codeHash                  String
+  passwordHash              String?
+  referralCode              String?
+  partnerLinkId             String?
   partnerCandidateExpiresAt DateTime?
-  partnerLink   PartnerLink?           @relation(fields: [partnerLinkId], references: [id])
-  attempts     Int                     @default(0)
-  expiresAt    DateTime
-  lastSentAt   DateTime
-  consumedAt   DateTime?
-  createdAt    DateTime                 @default(now())
-  updatedAt    DateTime                 @updatedAt
+  partnerLink               PartnerLink?             @relation(fields: [partnerLinkId], references: [id])
+  attempts                  Int                      @default(0)
+  expiresAt                 DateTime
+  lastSentAt                DateTime
+  consumedAt                DateTime?
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
 
   @@unique([email, purpose])
   @@index([partnerLinkId])
@@ -252,30 +272,56 @@ model EmailVerificationCode {
 }
 
 model Partner {
-  id                      String                @id @default(cuid())
-  name                    String
-  platform                String?
-  contactInfo             String?
-  userId                  String                @unique
-  user                    SessionUser           @relation("PartnerAccount", fields: [userId], references: [id])
-  status                  PartnerStatus         @default(active)
-  commissionMode          PartnerCommissionMode @default(fixed)
-  fixedCommissionFen      Int                   @default(1000)
-  commissionRateBasisPts  Int                   @default(1000)
-  payoutInstructions      String?
-  notes                   String?
+  id                        String                @id @default(cuid())
+  name                      String
+  platform                  String?
+  contactInfo               String?
+  userId                    String                @unique
+  user                      SessionUser           @relation("PartnerAccount", fields: [userId], references: [id])
+  status                    PartnerStatus         @default(active)
+  commissionMode            PartnerCommissionMode @default(fixed)
+  fixedCommissionFen        Int                   @default(1000)
+  commissionRateBasisPts    Int                   @default(1000)
+  payoutInstructions        String?
+  notes                     String?
+  startsAt                  DateTime              @default(now())
+  endsAt                    DateTime?
+  terminatedAt              DateTime?
+  terminationReason         String?
   lastWithdrawalSubmittedAt DateTime?
-  createdAt               DateTime              @default(now())
-  updatedAt               DateTime              @updatedAt
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
 
-  links                   PartnerLink[]
-  attributions            PartnerAttribution[]
-  commissions             PartnerCommission[]
-  settlements             PartnerSettlement[]
-  registrationRewards     PartnerRegistrationReward[]
-  registrations           PartnerRegistration[]
+  links               PartnerLink[]
+  attributions        PartnerAttribution[]
+  commissions         PartnerCommission[]
+  settlements         PartnerSettlement[]
+  registrationRewards PartnerRegistrationReward[]
+  registrations       PartnerRegistration[]
+  lifecycleEvents     PartnerLifecycleEvent[]
 
   @@index([status])
+  @@index([status, startsAt, endsAt])
+}
+
+model PartnerLifecycleEvent {
+  id               String         @id @default(cuid())
+  partnerId        String
+  partner          Partner        @relation(fields: [partnerId], references: [id])
+  action           String
+  fromStatus       PartnerStatus?
+  toStatus         PartnerStatus?
+  previousStartsAt DateTime?
+  newStartsAt      DateTime?
+  previousEndsAt   DateTime?
+  newEndsAt        DateTime?
+  reason           String?
+  actorUserId      String
+  actorUser        SessionUser    @relation("PartnerLifecycleActor", fields: [actorUserId], references: [id])
+  createdAt        DateTime       @default(now())
+
+  @@index([partnerId, createdAt])
+  @@index([actorUserId])
 }
 
 model PartnerRegistration {
@@ -307,21 +353,21 @@ model PartnerRegistrationReward {
 }
 
 model PartnerLink {
-  id              String            @id @default(cuid())
-  partnerId       String
-  partner         Partner           @relation(fields: [partnerId], references: [id])
-  code            String            @unique
-  name            String
-  landingPath     String            @default("/recharge")
-  isDefault       Boolean           @default(false)
-  status          PartnerLinkStatus @default(active)
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  id          String            @id @default(cuid())
+  partnerId   String
+  partner     Partner           @relation(fields: [partnerId], references: [id])
+  code        String            @unique
+  name        String
+  landingPath String            @default("/recharge")
+  isDefault   Boolean           @default(false)
+  status      PartnerLinkStatus @default(active)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
-  clicks          PartnerClick[]
-  attributions    PartnerAttribution[]
+  clicks            PartnerClick[]
+  attributions      PartnerAttribution[]
   verificationCodes EmailVerificationCode[]
-  commissions     PartnerCommission[]
+  commissions       PartnerCommission[]
 
   @@index([partnerId, status])
 }
@@ -338,49 +384,49 @@ model PartnerClick {
 }
 
 model PartnerAttribution {
-  id                    String                   @id @default(cuid())
-  userId                String                   @unique
-  user                  SessionUser              @relation(fields: [userId], references: [id])
-  partnerId             String
-  partner               Partner                  @relation(fields: [partnerId], references: [id])
-  partnerLinkId         String
-  partnerLink           PartnerLink              @relation(fields: [partnerLinkId], references: [id])
-  status                PartnerAttributionStatus @default(pending)
-  candidateExpiresAt    DateTime
-  attributedAt          DateTime                 @default(now())
-  lockedAt              DateTime?
-  firstRechargeOrderId  String?                  @unique
-  firstRechargeOrder    RechargeOrder?           @relation("PartnerFirstRecharge", fields: [firstRechargeOrderId], references: [id])
-  createdAt             DateTime                 @default(now())
-  updatedAt             DateTime                 @updatedAt
+  id                   String                   @id @default(cuid())
+  userId               String                   @unique
+  user                 SessionUser              @relation(fields: [userId], references: [id])
+  partnerId            String
+  partner              Partner                  @relation(fields: [partnerId], references: [id])
+  partnerLinkId        String
+  partnerLink          PartnerLink              @relation(fields: [partnerLinkId], references: [id])
+  status               PartnerAttributionStatus @default(pending)
+  candidateExpiresAt   DateTime
+  attributedAt         DateTime                 @default(now())
+  lockedAt             DateTime?
+  firstRechargeOrderId String?                  @unique
+  firstRechargeOrder   RechargeOrder?           @relation("PartnerFirstRecharge", fields: [firstRechargeOrderId], references: [id])
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
 
   @@index([partnerId, status])
   @@index([partnerLinkId])
 }
 
 model PartnerCommission {
-  id                          String                  @id @default(cuid())
-  partnerId                   String
-  partner                     Partner                 @relation(fields: [partnerId], references: [id])
-  partnerLinkId               String?
-  partnerLink                 PartnerLink?            @relation(fields: [partnerLinkId], references: [id])
-  customerUserId              String
-  customerUser                SessionUser             @relation("PartnerCustomer", fields: [customerUserId], references: [id])
-  rechargeOrderId             String                  @unique
-  rechargeOrder               RechargeOrder           @relation(fields: [rechargeOrderId], references: [id])
-  orderAmountFen              Int
-  commissionMode              PartnerCommissionMode
-  fixedCommissionFenSnapshot  Int?
+  id                             String                  @id @default(cuid())
+  partnerId                      String
+  partner                        Partner                 @relation(fields: [partnerId], references: [id])
+  partnerLinkId                  String?
+  partnerLink                    PartnerLink?            @relation(fields: [partnerLinkId], references: [id])
+  customerUserId                 String
+  customerUser                   SessionUser             @relation("PartnerCustomer", fields: [customerUserId], references: [id])
+  rechargeOrderId                String                  @unique
+  rechargeOrder                  RechargeOrder           @relation(fields: [rechargeOrderId], references: [id])
+  orderAmountFen                 Int
+  commissionMode                 PartnerCommissionMode
+  fixedCommissionFenSnapshot     Int?
   commissionRateBasisPtsSnapshot Int?
-  commissionAmountFen         Int
-  eligibleAt                  DateTime
-  status                      PartnerCommissionStatus @default(pending)
-  settlementId                String?
-  settlement                  PartnerSettlement?      @relation(fields: [settlementId], references: [id])
-  reversedAt                  DateTime?
-  reversalReason              String?
-  createdAt                   DateTime                @default(now())
-  updatedAt                   DateTime                @updatedAt
+  commissionAmountFen            Int
+  eligibleAt                     DateTime
+  status                         PartnerCommissionStatus @default(pending)
+  settlementId                   String?
+  settlement                     PartnerSettlement?      @relation(fields: [settlementId], references: [id])
+  reversedAt                     DateTime?
+  reversalReason                 String?
+  createdAt                      DateTime                @default(now())
+  updatedAt                      DateTime                @updatedAt
 
   @@index([partnerId, status])
   @@index([partnerId, status, settlementId, eligibleAt])
@@ -389,37 +435,37 @@ model PartnerCommission {
 }
 
 model PartnerSettlement {
-  id                  String                  @id @default(cuid())
-  partnerId           String
-  partner             Partner                 @relation(fields: [partnerId], references: [id])
-  status              PartnerSettlementStatus @default(reviewing)
-  requestedAmountFen  Int                     @default(0)
-  actualAmountFen     Int?
-  periodStart         DateTime
-  periodEnd           DateTime
-  amountFen           Int                     @default(0)
-  payoutSnapshot      String?
-  paymentMethod       PartnerPaymentMethod?
-  paymentReference    String?
-  paymentNote         String?
-  rejectionReason     String?
-  submittedAt         DateTime                @default(now())
-  reviewedAt          DateTime?
-  reviewedByUserId    String?
-  reviewedByUser      SessionUser?            @relation("PartnerSettlementReviewer", fields: [reviewedByUserId], references: [id])
-  forceBelowMinimum   Boolean                 @default(false)
-  createdByPartner    Boolean                 @default(false)
-  idempotencyKey      String?                 @unique
-  note                String?
-  createdByUserId     String
-  createdByUser       SessionUser             @relation("PartnerSettlementCreator", fields: [createdByUserId], references: [id])
-  paidByUserId        String?
-  paidByUser          SessionUser?            @relation("PartnerSettlementPayer", fields: [paidByUserId], references: [id])
-  paidAt              DateTime?
-  createdAt           DateTime                @default(now())
-  updatedAt           DateTime                @updatedAt
+  id                 String                  @id @default(cuid())
+  partnerId          String
+  partner            Partner                 @relation(fields: [partnerId], references: [id])
+  status             PartnerSettlementStatus @default(reviewing)
+  requestedAmountFen Int                     @default(0)
+  actualAmountFen    Int?
+  periodStart        DateTime
+  periodEnd          DateTime
+  amountFen          Int                     @default(0)
+  payoutSnapshot     String?
+  paymentMethod      PartnerPaymentMethod?
+  paymentReference   String?
+  paymentNote        String?
+  rejectionReason    String?
+  submittedAt        DateTime                @default(now())
+  reviewedAt         DateTime?
+  reviewedByUserId   String?
+  reviewedByUser     SessionUser?            @relation("PartnerSettlementReviewer", fields: [reviewedByUserId], references: [id])
+  forceBelowMinimum  Boolean                 @default(false)
+  createdByPartner   Boolean                 @default(false)
+  idempotencyKey     String?                 @unique
+  note               String?
+  createdByUserId    String
+  createdByUser      SessionUser             @relation("PartnerSettlementCreator", fields: [createdByUserId], references: [id])
+  paidByUserId       String?
+  paidByUser         SessionUser?            @relation("PartnerSettlementPayer", fields: [paidByUserId], references: [id])
+  paidAt             DateTime?
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
 
-  commissions         PartnerCommission[]
+  commissions PartnerCommission[]
 
   @@index([partnerId, status])
   @@index([partnerId, submittedAt])
@@ -459,8 +505,8 @@ model RechargeOrder {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
-  ledger         CreditLedger[]
-  referralReward ReferralReward?
+  ledger                  CreditLedger[]
+  referralReward          ReferralReward?
   firstPartnerAttribution PartnerAttribution? @relation("PartnerFirstRecharge")
   partnerCommission       PartnerCommission?
 
@@ -504,7 +550,7 @@ model CreditLedger {
   orderId         String?
   order           Order?            @relation(fields: [orderId], references: [id])
   taskId          String?
-  task            GenerateTaskItem?  @relation(fields: [taskId], references: [id])
+  task            GenerateTaskItem? @relation(fields: [taskId], references: [id])
   idempotencyKey  String            @unique
   metadataJson    Json?
   createdAt       DateTime          @default(now())
@@ -534,10 +580,10 @@ model Asset {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  headshotOrders    Order[]              @relation("OrderHeadshot")
-  halfBodyOrders    Order[]              @relation("OrderHalfBody")
-  fullBodyOrders    Order[]              @relation("OrderFullBody")
-  taskOutputs       GenerateTaskItem[]   @relation("TaskOutputAsset")
+  headshotOrders    Order[]            @relation("OrderHeadshot")
+  halfBodyOrders    Order[]            @relation("OrderHalfBody")
+  fullBodyOrders    Order[]            @relation("OrderFullBody")
+  taskOutputs       GenerateTaskItem[] @relation("TaskOutputAsset")
   generationOutputs GenerationOutput[]
 
   @@index([expiresAt])
@@ -616,7 +662,7 @@ model GenerateJob {
 }
 
 model GenerateTaskItem {
-  id                 String     @id @default(cuid())
+  id                 String      @id @default(cuid())
   jobId              String
   job                GenerateJob @relation(fields: [jobId], references: [id])
   orderId            String
@@ -625,28 +671,28 @@ model GenerateTaskItem {
   taskName           String
   templateId         String
   templateVersion    String
-  status             TaskStatus @default(pending)
-  stage              TaskStage  @default(not_started)
+  status             TaskStatus  @default(pending)
+  stage              TaskStage   @default(not_started)
   dependencyJson     Json?
   inputJson          Json?
   renderedPromptJson Json?
-  attemptCount       Int        @default(0)
-  maxAttempts        Int        @default(3)
+  attemptCount       Int         @default(0)
+  maxAttempts        Int         @default(3)
   nextRunAt          DateTime?
   lockedBy           String?
   lockedAt           DateTime?
   lockExpiresAt      DateTime?
   outputAssetId      String?
-  outputAsset        Asset?     @relation("TaskOutputAsset", fields: [outputAssetId], references: [id])
+  outputAsset        Asset?      @relation("TaskOutputAsset", fields: [outputAssetId], references: [id])
   lastErrorCode      String?
   lastErrorMessage   String?
   lastErrorAt        DateTime?
-  creditCost         Int        @default(4)
+  creditCost         Int         @default(4)
   creditCapturedAt   DateTime?
   startedAt          DateTime?
   completedAt        DateTime?
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
 
   outputs      GenerationOutput[]
   retries      GenerationRetryLog[]

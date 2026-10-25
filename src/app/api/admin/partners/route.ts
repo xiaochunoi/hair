@@ -10,6 +10,7 @@ import {
   partnerAccountValidationResponse,
   validateCommissionRule
 } from "@/lib/partner/affiliate";
+import { getPartnerEffectiveStatus, parsePartnerDate, validatePartnerSchedule } from "@/lib/partner/lifecycle";
 import { prisma } from "@/lib/db/prisma";
 
 const MAX_PAGE_SIZE = 100;
@@ -123,6 +124,9 @@ export async function GET(request: NextRequest) {
         contactInfo: partner.contactInfo,
         userEmail: partner.user?.email ?? null,
         status: partner.status,
+        effectiveStatus: getPartnerEffectiveStatus(partner),
+        startsAt: partner.startsAt,
+        endsAt: partner.endsAt,
         commissionMode: partner.commissionMode,
         fixedCommissionFen: partner.fixedCommissionFen,
         commissionRateBasisPts: partner.commissionRateBasisPts,
@@ -150,13 +154,16 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireSuperAdminUser();
+    const admin = await requireSuperAdminUser();
     const body = await request.json().catch(() => ({}));
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
     if (!name) return jsonError("请输入主播名称", 400, "PARTNER_NAME_REQUIRED");
     const accountEmail = typeof body.accountEmail === "string" ? body.accountEmail : "";
     if (!accountEmail.trim()) return jsonError("请填写主播已注册的网站账号邮箱。", 400, "PARTNER_ACCOUNT_REQUIRED");
     const user = await findEligiblePartnerAccount(prisma, accountEmail);
+    const startsAt = "startsAt" in body ? parsePartnerDate(body.startsAt, "合作开始时间") : new Date();
+    const endsAt = body.isLongTerm === true ? null : parsePartnerDate(body.endsAt, "合作到期时间");
+    validatePartnerSchedule(startsAt, endsAt);
     const rule = validateCommissionRule({
       commissionMode: body.commissionMode === "percentage" ? "percentage" : "fixed",
       fixedCommissionFen: Number.isInteger(body.fixedCommissionFen) ? body.fixedCommissionFen : DEFAULT_FIXED_COMMISSION_FEN,
@@ -169,12 +176,24 @@ export async function POST(request: NextRequest) {
         platform: stringOrNull(body.platform, 80),
         contactInfo: stringOrNull(body.contactInfo, 200),
         userId: user.id,
+        startsAt,
+        endsAt,
         commissionMode: rule.commissionMode,
         fixedCommissionFen: rule.fixedCommissionFen,
         commissionRateBasisPts: rule.commissionRateBasisPts,
         payoutInstructions: stringOrNull(body.payoutInstructions, 500),
         notes: stringOrNull(body.notes, 1000),
-        links: { create: { code, name: "默认推广链接", landingPath: "/recharge", isDefault: true } }
+        links: { create: { code, name: "默认推广链接", landingPath: "/recharge", isDefault: true } },
+        lifecycleEvents: {
+          create: {
+            action: "created",
+            toStatus: "active",
+            newStartsAt: startsAt,
+            newEndsAt: endsAt,
+            reason: stringOrNull(body.lifecycleReason, 500) ?? "创建合作",
+            actorUserId: admin.id
+          }
+        }
       },
       include: { links: true, user: { select: { email: true } } }
     });

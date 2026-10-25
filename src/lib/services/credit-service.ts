@@ -342,10 +342,27 @@ export async function captureTaskCredits(input: {
 
     const user = await tx.sessionUser.findUnique({ where: { id: input.userId }, select: { email: true, role: true, unlimitedGenerations: true } });
     if (hasUnlimitedGenerations(user)) {
-      return tx.generateTaskItem.update({
+      const account = await ensureCreditAccount(tx, input.userId);
+      const updatedTask = await tx.generateTaskItem.update({
         where: { id: input.taskId },
         data: { creditCapturedAt: new Date() }
       });
+      await tx.creditLedger.create({
+        data: {
+          userId: input.userId,
+          accountId: account.id,
+          type: CreditLedgerType.generation_capture,
+          availableDelta: 0,
+          reservedDelta: 0,
+          availableAfter: account.availableCredits,
+          reservedAfter: account.reservedCredits,
+          orderId: input.orderId,
+          taskId: input.taskId,
+          idempotencyKey,
+          metadataJson: { capturedFor: "generated-image", source: "unlimited-entitlement" }
+        }
+      });
+      return updatedTask;
     }
 
     const order = await tx.order.findUnique({ where: { id: input.orderId }, select: { creditReserved: true, creditCaptured: true, creditRefunded: true } });

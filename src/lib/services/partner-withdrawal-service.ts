@@ -1,6 +1,7 @@
 import { PartnerPaymentMethod, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { MINIMUM_WITHDRAWAL_FEN } from "@/lib/partner/affiliate";
+import { getPartnerEffectiveStatus } from "@/lib/partner/lifecycle";
 
 const WITHDRAWAL_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -178,7 +179,24 @@ export async function forceFinalPartnerWithdrawal(input: { partnerId: string; ad
     }
     const partner = await tx.partner.findUnique({ where: { id: input.partnerId } });
     if (!partner) throw new PartnerWithdrawalError("主播合作档案不存在", "PARTNER_NOT_FOUND");
-    if (partner.status !== "terminated") throw new PartnerWithdrawalError("仅终止合作的主播可以最终强制结清。", "PARTNER_NOT_TERMINATED");
+    const effectiveStatus = getPartnerEffectiveStatus(partner, now);
+    if (effectiveStatus !== "terminated" && effectiveStatus !== "expired") throw new PartnerWithdrawalError("仅已终止或已到期的主播可以最终强制结清。", "PARTNER_NOT_FINALIZABLE");
+    if (effectiveStatus === "expired") {
+      await tx.partnerLifecycleEvent.create({
+        data: {
+          partnerId: partner.id,
+          action: "expired_finalized",
+          fromStatus: partner.status,
+          toStatus: partner.status,
+          previousStartsAt: partner.startsAt,
+          newStartsAt: partner.startsAt,
+          previousEndsAt: partner.endsAt,
+          newEndsAt: partner.endsAt,
+          reason: "合作到期后创建最终结清",
+          actorUserId: input.adminUserId
+        }
+      });
+    }
     const open = await tx.partnerSettlement.findFirst({ where: { partnerId: input.partnerId, status: { in: ["reviewing", "awaiting_payment"] } }, select: { id: true } });
     if (open) throw new PartnerWithdrawalError("该主播已有提现申请正在处理中。", "OPEN_WITHDRAWAL_EXISTS");
     const commissions = await tx.partnerCommission.findMany({ where: { partnerId: input.partnerId, status: "pending", settlementId: null, eligibleAt: { lte: now } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, commissionAmountFen: true, createdAt: true } });
