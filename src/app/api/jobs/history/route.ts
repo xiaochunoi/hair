@@ -20,12 +20,15 @@ export async function GET() {
       where: {
         userId: user.id,
         status: { in: [JobStatus.processing, JobStatus.partial_failed, JobStatus.completed, JobStatus.success] },
-        outputs: { some: { asset: liveAssetWhere } }
+        OR: [
+          { outputs: { some: { asset: liveAssetWhere } } },
+          { tasks: { some: { status: "failed" } } }
+        ]
       },
       include: {
         order: true,
         tasks: {
-          where: { outputAsset: { is: liveAssetWhere } },
+          where: { OR: [{ outputAsset: { is: liveAssetWhere } }, { status: "failed" }] },
           include: { outputAsset: true },
           orderBy: { imageNo: "asc" }
         },

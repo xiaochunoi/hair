@@ -17,7 +17,7 @@ export async function cleanupExpiredGeneratedAssets(limit = Number(process.env.A
   const jobs = await prisma.generateJob.findMany({
     where: {
       status: { in: terminalJobStatuses },
-      outputs: { some: { asset: { kind: AssetKind.generated_report_image } } },
+      outputs: { some: { asset: { kind: AssetKind.generated_report_image, objectKey: { not: "" } } } },
       NOT: { outputs: { some: { asset: liveAssetWhere } } }
     },
     include: {
@@ -43,7 +43,7 @@ export async function cleanupExpiredGeneratedAssets(limit = Number(process.env.A
         }
       }
 
-      const deleteResult = await deleteGeneratedJobData(job, generatedAssets.map((asset) => asset.id));
+      const deleteResult = await clearGeneratedAssetData(generatedAssets.map((asset) => asset.id));
       jobsDeleted += deleteResult.jobsDeleted;
       assetsDeleted += deleteResult.assetsDeleted;
     } catch (error) {
@@ -79,24 +79,13 @@ async function getGeneratedAssetsForJob(job: CleanupJob) {
   return [...assetsById.values()];
 }
 
-async function deleteGeneratedJobData(job: CleanupJob, generatedAssetIds: string[]) {
-  const jobIds = [job.id];
-  const taskIds = job.tasks.map((task) => task.id);
+async function clearGeneratedAssetData(generatedAssetIds: string[]) {
   const uniqueAssetIds = [...new Set(generatedAssetIds)];
-
-  return prisma.$transaction(async (tx) => {
-    await tx.generationOutput.deleteMany({ where: { jobId: { in: jobIds } } });
-    if (taskIds.length > 0) {
-      await tx.creditLedger.updateMany({ where: { taskId: { in: taskIds } }, data: { taskId: null } });
-      await tx.generationRetryLog.deleteMany({ where: { taskId: { in: taskIds } } });
-    }
-    await tx.taskEvent.deleteMany({ where: { jobId: { in: jobIds } } });
-    if (taskIds.length > 0) await tx.generateTaskItem.deleteMany({ where: { id: { in: taskIds } } });
-    const jobDelete = await tx.generateJob.deleteMany({ where: { id: { in: jobIds } } });
-    const assetDelete = uniqueAssetIds.length > 0
-      ? await tx.asset.deleteMany({ where: { id: { in: uniqueAssetIds }, kind: AssetKind.generated_report_image } })
-      : { count: 0 };
-
-    return { jobsDeleted: jobDelete.count, assetsDeleted: assetDelete.count };
-  });
+  if (uniqueAssetIds.length > 0) {
+    await prisma.asset.updateMany({
+      where: { id: { in: uniqueAssetIds }, kind: AssetKind.generated_report_image },
+      data: { objectKey: "", sizeBytes: 0, sha256: null, originalName: null }
+    });
+  }
+  return { jobsDeleted: 0, assetsDeleted: 0 };
 }

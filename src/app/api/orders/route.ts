@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { isAuthRequiredError, requireCurrentUser } from "@/lib/auth/current-user";
 import { prisma } from "@/lib/db/prisma";
 import { jsonError } from "@/lib/http";
-import { createGenerationOrderWithPhotos, saveSourceAsset } from "@/lib/services/order-service";
+import { ActiveGenerationError, createGenerationOrderWithPhotos, saveSourceAsset } from "@/lib/services/order-service";
 import { assertCanReserveGeneration, isInsufficientGenerationEntitlementError } from "@/lib/services/credit-service";
 import { serializeJob } from "@/lib/services/job-serializer";
 import { PACKAGE_CREDIT_COST } from "@/lib/billing/packages";
@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (isAuthRequiredError(error)) return jsonError(error.message, 401, "AUTH_REQUIRED");
+    if (error instanceof ActiveGenerationError) return jsonError(error.message, 409, "ACTIVE_GENERATION_EXISTS");
     if (isInsufficientGenerationEntitlementError(error)) return jsonError(error.message, 402, "INSUFFICIENT_GENERATION_PACKAGE");
     const message = error instanceof Error ? error.message : "创建生成任务失败";
     return jsonError(message, 400, "CREATE_GENERATION_FAILED");

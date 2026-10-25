@@ -91,7 +91,7 @@ export async function finalizeExpiredGenerationTasks(input: { jobId?: string; us
               nextRunAt: retryPlan.nextRunAt,
               attemptCount: task.attemptCount >= task.maxAttempts ? 0 : undefined
             }
-          : { nextRunAt: null }),
+          : { nextRunAt: null, completedAt: new Date() }),
         lastErrorCode: "TIMEOUT",
         lastErrorMessage: timeoutMessage,
         lastErrorAt: now,
@@ -293,7 +293,7 @@ export async function runTask(taskId: string, userId?: string) {
               nextRunAt: retryPlan.nextRunAt,
               attemptCount: latest.attemptCount >= latest.maxAttempts ? 0 : undefined
             }
-          : { nextRunAt: null }),
+          : { nextRunAt: null, completedAt: new Date() }),
         lastErrorCode: classified.code,
         lastErrorMessage: retryMessage,
         lastErrorAt: new Date(),

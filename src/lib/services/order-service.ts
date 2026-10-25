@@ -19,6 +19,13 @@ type SourceAssetInput = {
   reason: string;
 };
 
+export class ActiveGenerationError extends Error {
+  constructor() {
+    super("已有报告正在生成，请等待当前任务完成后再创建新的报告。");
+    this.name = "ActiveGenerationError";
+  }
+}
+
 export async function saveSourceAsset(input: {
   kind: SourcePhotoKind;
   file: File;
@@ -114,6 +121,17 @@ export async function createOrderWithTasks(input: {
   }
 
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "SessionUser" WHERE "id" = ${input.userId} FOR NO KEY UPDATE`;
+    const activeJob = await tx.generateJob.findFirst({
+      where: {
+        userId: input.userId,
+        status: { not: JobStatus.closed },
+        tasks: { some: { status: { in: [TaskStatus.pending, TaskStatus.processing, TaskStatus.retrying, TaskStatus.blocked] } } }
+      },
+      select: { id: true }
+    });
+    if (activeJob) throw new ActiveGenerationError();
+
     const assets = await tx.asset.findMany({
       where: {
         id: { in: sourceAssetIds },

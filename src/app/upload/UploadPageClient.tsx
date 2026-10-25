@@ -65,7 +65,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
   const visibleMemoryJobs = memoryJobs
     .map((memoryJob) => ({
       ...memoryJob,
-      tasks: memoryJob.tasks.filter((task) => task.outputUrl && !task.outputExpired)
+      tasks: memoryJob.tasks.filter((task) => (task.outputUrl && !task.outputExpired) || task.status === "failed")
     }))
     .filter((memoryJob) => memoryJob.tasks.length > 0);
 
@@ -348,7 +348,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
           <div className="memory-job-list">
             {visibleMemoryJobs.map((memoryJob) => {
               const memoryTasks = [...memoryJob.tasks].sort((a, b) => a.imageNo - b.imageNo);
-              const availableCount = memoryTasks.length;
+              const availableCount = memoryTasks.filter((task) => task.outputUrl && !task.outputExpired).length;
               const memoryStatus = getMemoryJobStatus(memoryJob);
 
               return (
@@ -371,12 +371,12 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                           {task.outputUrl ? (
                             <img src={task.outputUrl} alt={`记忆库报告图 ${task.imageNo}`} />
                           ) : (
-                            <div className="memory-placeholder">已过期</div>
+                            <div className="memory-placeholder">{task.status === "failed" ? "生成失败" : "已过期"}</div>
                           )}
                           <div className="memory-card-body">
                             <span>{String(task.imageNo).padStart(2, "0")}</span>
                             <strong>{getDisplayTaskName(task)}</strong>
-                            <small>{expiryLabel || "生成图片仅保留 1 小时"}</small>
+                            <small>{task.status === "failed" ? getUserFacingTaskError(task) : expiryLabel || "生成图片仅保留 1 小时"}</small>
                             {task.outputUrl ? (
                               <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button>
                             ) : task.outputExpired ? (

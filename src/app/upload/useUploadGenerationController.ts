@@ -94,6 +94,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const mainButtonDisabled = !canStartNewGeneration;
 
   async function handleMainGenerateAction() {
+    if (!authLoaded || isJobLocked || isClientDriving) return;
     if (files.length !== maxPhotos) {
       setMessage("必须上传两张照片：大头照和全身照各一张。");
       return;
@@ -217,19 +218,22 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   }, [user?.id, activeJob?.id, activeJob?.status, isGeneratingJob]);
 
   async function loadCurrentUser() {
+    setAuthLoaded(false);
     try {
       const response = await fetch("/api/auth/me");
-      const data: { user: User | null } = await response.json();
+      const data: { user: User | null; message?: string } = await response.json();
+      if (!response.ok) throw new Error(data.message ?? "读取账号失败，请刷新重试。");
       setUser(data.user);
       if (data.user) {
         setMessage("");
-        void loadCurrentJob().catch((error) => setMessage(error instanceof Error ? error.message : "读取生成任务失败，请刷新重试。"));
+        await loadCurrentJob();
         void loadMemoryJobs();
       } else {
         setMemoryJobs([]);
       }
-    } finally {
       setAuthLoaded(true);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "读取生成任务失败，请刷新重试。");
     }
   }
 
