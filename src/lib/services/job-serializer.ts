@@ -47,7 +47,7 @@ export function getJobRunState(job: Pick<GenerateJob, "status" | "totalTasks"> &
   const blockedCount = job.tasks.filter((task) => task.status === "blocked").length;
   const failedCount = job.tasks.filter((task) => task.status === "failed").length;
   const activeCount = pendingTasks.length + retryingTasks.length + processingCount + blockedCount;
-  const isCompleted = job.status === "completed" || (totalCount > 0 && generatedCount === totalCount);
+  const isCompleted = job.status === "completed" || job.status === "success" || (totalCount > 0 && generatedCount === totalCount);
   const isTerminal = isCompleted || job.status === "closed" || (failedCount > 0 && activeCount === 0);
   const runnableTasks = [...pendingTasks, ...retryingTasks];
   const datedNextRuns = runnableTasks

@@ -1,4 +1,5 @@
 import type { GenerationState, JobDetail, Task } from "@/app/generation/types";
+import { isCompletedJob, isTerminalJob } from "@/app/generation/job-state";
 
 export type User = {
   id: string;
@@ -72,7 +73,7 @@ export const reportTemplates = [
 export const initialPhotoSlots = (): UploadSlot[] => uploadSlotMeta.map((slot) => ({ ...slot, file: null }));
 
 export function getMemoryJobStatus(job: JobDetail) {
-  if (job.status === "completed") return { className: "done", label: "已完成" };
+  if (isCompletedJob(job)) return { className: "done", label: "已完成" };
   if (job.status === "partial_failed") return { className: "fail", label: "部分完成" };
   if (job.status === "processing" || job.status === "pending") return { className: "running", label: "生成中" };
   if (job.status === "closed") return { className: "pending", label: "已取消" };
@@ -144,7 +145,7 @@ export function getDisplayTaskProgress({
 }
 
 export function getJobDisplayPercent(job: JobDetail, taskProgressList: DisplayTaskProgress[]) {
-  if (job.status === "completed") return 100;
+  if (isCompletedJob(job)) return 100;
   if (job.failedTasks > 0 && isTerminalJob(job)) {
     return Math.round((job.completedTasks / Math.max(1, job.totalTasks || reportTemplates.length)) * 100);
   }
@@ -224,7 +225,7 @@ export function getBackendTaskProgress(task?: Task) {
 
 export function getProgressTitle(job: JobDetail | null, generationState: GenerationState) {
   if (!job) return "等待开始生成";
-  if (job.status === "completed") return "全部生成完成";
+  if (isCompletedJob(job)) return "全部生成完成";
   if (job.status === "closed") return "本次生成已取消";
   if (job.failedTasks > 0 && isTerminalJob(job)) return "部分图片未成功";
   if (generationState === "running" || generationState === "waiting_inflight" || generationState === "submitting") return "持续生成报告";
@@ -268,12 +269,4 @@ export function getTaskExpiryLabel(task: Task | undefined, now: number) {
   if (remainingMs === null) return "";
   if (task.outputExpired || remainingMs <= 0) return "图片已过期，无法预览或下载";
   return `剩余 ${formatRemainingTime(remainingMs)}，到期后将自动删除，请及时下载`;
-}
-
-export function isTerminalJob(job: JobDetail) {
-  return isCompletedJob(job) || job.status === "closed" || (job.failedTasks > 0 && !job.tasks.some((task) => task.status === "pending" || task.status === "processing" || task.status === "retrying" || task.status === "blocked"));
-}
-
-export function isCompletedJob(job: JobDetail) {
-  return job.status === "completed";
 }

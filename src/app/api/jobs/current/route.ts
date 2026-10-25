@@ -20,34 +20,28 @@ export async function GET() {
     const activeJob = await prisma.generateJob.findFirst({
       where: {
         userId: user.id,
-        status: { in: [JobStatus.pending, JobStatus.processing] }
+        status: { in: [JobStatus.pending, JobStatus.processing] },
+        tasks: { some: { status: { in: ["pending", "processing", "retrying", "blocked"] } } }
       },
       include: jobInclude,
       orderBy: { updatedAt: "desc" }
     });
     if (activeJob) return Response.json({ job: serializeJob(activeJob) });
 
-    const partialJob = await prisma.generateJob.findFirst({
+    const latestJob = await prisma.generateJob.findFirst({
       where: {
         userId: user.id,
-        status: JobStatus.partial_failed
+        status: { not: JobStatus.closed },
+        OR: [
+          { outputs: { some: { asset: liveGeneratedAssetWhere() } } },
+          { status: JobStatus.partial_failed }
+        ]
       },
       include: jobInclude,
-      orderBy: { updatedAt: "desc" }
-    });
-    if (partialJob) return Response.json({ job: serializeJob(partialJob) });
-
-    const completedJob = await prisma.generateJob.findFirst({
-      where: {
-        userId: user.id,
-        status: { in: [JobStatus.completed, JobStatus.success] },
-        outputs: { some: { asset: liveGeneratedAssetWhere() } }
-      },
-      include: jobInclude,
-      orderBy: [{ completedAt: "desc" }, { updatedAt: "desc" }]
+      orderBy: { createdAt: "desc" }
     });
 
-    return Response.json({ job: completedJob ? serializeJob(completedJob) : null });
+    return Response.json({ job: latestJob ? serializeJob(latestJob) : null });
   } catch (error) {
     if (isAuthRequiredError(error)) return jsonError(error.message, 401, "AUTH_REQUIRED");
     const message = error instanceof Error ? error.message : "读取当前生成任务失败";

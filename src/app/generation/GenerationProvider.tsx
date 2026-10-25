@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createGenerationOrder, fetchCurrentJob, fetchJob, GenerationClientError, invalidateJob, retryTask, runJobOnce } from "./job-client";
 import type { CreatedOrder, GenerationState, JobDetail } from "./types";
+import { isCompletedJob, isTerminalJob } from "./job-state";
 
 type StartGenerationResult = "started" | "recharge_required" | "auth_required" | "error";
 
@@ -45,11 +46,14 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
   const activeJobTerminalRef = useRef(true);
   const invalidatedJobIdsRef = useRef<Set<string>>(new Set());
   const mountedRef = useRef(false);
+  const pollingSessionRef = useRef<number | null>(null);
+  const submittingRef = useRef(false);
+  const draftingRef = useRef(false);
 
   const activeJob = job ?? order?.job ?? null;
   const isClientDriving = generationState === "running" || generationState === "waiting_inflight" || generationState === "submitting";
   const isGeneratingJob = Boolean(activeJob && !isTerminalJob(activeJob));
-  const isJobLocked = Boolean(activeJob && !isTerminalJob(activeJob));
+  const isJobLocked = loading || Boolean(activeJob && !isTerminalJob(activeJob));
 
   useEffect(() => {
     mountedRef.current = true;
@@ -69,6 +73,10 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
       setMessage("必须上传两张照片：大头照和全身照各一张。");
       return "error";
     }
+    if (submittingRef.current || (activeJob && !isTerminalJob(activeJob))) return "error";
+    generationSessionRef.current += 1;
+    submittingRef.current = true;
+    draftingRef.current = false;
     setLoading(true);
     setGenerationState("submitting");
     setShowRechargeLink(false);
@@ -99,18 +107,22 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
       setGenerationState("error");
       setLoading(false);
       return result;
+    } finally {
+      submittingRef.current = false;
     }
   }
 
   async function runJobPollingLoop(jobId: string) {
     const sessionId = generationSessionRef.current + 1;
     generationSessionRef.current = sessionId;
+    pollingSessionRef.current = sessionId;
     setGenerationState("running");
 
     try {
       while (mountedRef.current && generationSessionRef.current === sessionId) {
-        const current = await refreshJob(jobId);
+        const current = await fetchJob(jobId);
         if (!isCurrentGenerationSession(sessionId)) return;
+        setJob(current);
 
         if (isTerminalJob(current)) {
           finishByJob(current);
@@ -143,8 +155,11 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
         await waitForNextPoll(current);
       }
     } catch (error) {
+      if (!isCurrentGenerationSession(sessionId)) return;
       setGenerationState("error");
       setMessage(error instanceof Error ? error.message : "刷新生成进度失败");
+    } finally {
+      if (pollingSessionRef.current === sessionId) pollingSessionRef.current = null;
     }
   }
 
@@ -166,8 +181,8 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
 
   function finishByJob(nextJob: JobDetail) {
     setJob(nextJob);
-    setGenerationState(nextJob.status === "completed" ? "completed" : "partial_failed");
-    setMessage(nextJob.status === "completed" ? "5 张报告图已全部生成完成，图片将保留 1 小时，请及时下载。" : getPartialFailureMessage(nextJob));
+    setGenerationState(isCompletedJob(nextJob) ? "completed" : "partial_failed");
+    setMessage(isCompletedJob(nextJob) ? "5 张报告图已全部生成完成，图片将保留 1 小时，请及时下载。" : getPartialFailureMessage(nextJob));
   }
 
   async function retryFailedTask(taskId: string) {
@@ -209,13 +224,23 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
   }
 
   async function loadCurrentJob() {
+    if (submittingRef.current) return null;
+    const sessionId = generationSessionRef.current;
     const currentJob = await fetchCurrentJob();
+    if (!isCurrentGenerationSession(sessionId) || submittingRef.current) return null;
     if (!currentJob) return null;
+    if (draftingRef.current && isTerminalJob(currentJob)) return currentJob;
     if (activeJobIdRef.current === currentJob.id) {
       setJob(currentJob);
-      if (isTerminalJob(currentJob)) finishByJob(currentJob);
+      if (isTerminalJob(currentJob)) {
+        generationSessionRef.current += 1;
+        finishByJob(currentJob);
+      } else if (pollingSessionRef.current !== generationSessionRef.current) {
+        void runJobPollingLoop(currentJob.id);
+      }
       return currentJob;
     }
+    draftingRef.current = false;
     hydrateJob(currentJob);
     return currentJob;
   }
@@ -251,6 +276,10 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
   }
 
   function clearGenerationState() {
+    generationSessionRef.current += 1;
+    activeJobIdRef.current = null;
+    activeJobTerminalRef.current = true;
+    draftingRef.current = false;
     setOrder(null);
     setJob(null);
     setShowRechargeLink(false);
@@ -260,6 +289,7 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
 
   function resetGenerationState() {
     clearGenerationState();
+    draftingRef.current = true;
     setMessage("");
   }
 
@@ -300,12 +330,4 @@ function getPartialFailureMessage(job: JobDetail) {
   const completed = job.completedTasks;
   if (job.retryableFailedTasks && job.retryableFailedTasks > 0) return `已生成 ${completed} 张，${failed} 张暂未成功。可点击失败卡片立即重试，或稍后再查看。`;
   return `已生成 ${completed} 张，${failed} 张暂时无法生成，已保留已完成图片和未使用权益。`;
-}
-
-function isTerminalJob(job: JobDetail) {
-  return isCompletedJob(job) || job.status === "closed" || (job.failedTasks > 0 && !job.tasks.some((task) => task.status === "pending" || task.status === "processing" || task.status === "retrying" || task.status === "blocked"));
-}
-
-function isCompletedJob(job: JobDetail) {
-  return job.status === "completed";
 }

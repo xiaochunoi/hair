@@ -83,9 +83,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const percent = activeJob ? getJobDisplayPercent(activeJob, taskProgressList) : 0;
   const photoRequirementMessage = !isJobLocked && files.length !== maxPhotos ? "必须上传两张照片：大头照和全身照各一张，上传完整后才能生成。" : "";
   const canStartNewGeneration = files.length === maxPhotos && !loading && !isClientDriving && authLoaded && !isJobLocked;
-  const generatedTasks = sortedTasks.filter((task) => task.outputUrl);
-  const resultJob = generatedTasks.length > 0 ? activeJob : memoryJobs.find((item) => item.tasks.some((task) => task.outputUrl));
-  const resultTasks = (resultJob?.tasks ?? []).filter((task) => task.outputUrl && !task.outputExpired);
+  const generatedTasks = sortedTasks.filter((task) => task.outputUrl && !task.outputExpired);
   const activeTask = sortedTasks[activeReportIndex];
   const activeTaskExpiryLabel = getTaskExpiryLabel(activeTask, now);
   const progressTitle = getProgressTitle(activeJob, generationState);
@@ -141,6 +139,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
       refreshing = true;
       try {
         await Promise.all([loadCurrentJob(), loadMemoryJobs()]);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "同步生成结果失败，请刷新重试。");
       } finally {
         refreshing = false;
       }
@@ -210,8 +210,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   }, [activeJob?.id]);
 
   useEffect(() => {
-    if (user && (activeJob?.status === "completed" || activeJob?.status === "partial_failed")) void loadMemoryJobs();
-  }, [user?.id, activeJob?.id, activeJob?.status]);
+    if (user && activeJob && !isGeneratingJob) void loadMemoryJobs();
+  }, [user?.id, activeJob?.id, activeJob?.status, isGeneratingJob]);
 
   async function loadCurrentUser() {
     try {
@@ -220,7 +220,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
       setUser(data.user);
       if (data.user) {
         setMessage("");
-        await loadCurrentJob().catch(() => null);
+        void loadCurrentJob().catch((error) => setMessage(error instanceof Error ? error.message : "读取生成任务失败，请刷新重试。"));
         void loadMemoryJobs();
       } else {
         setMemoryJobs([]);
@@ -301,11 +301,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   }
 
   async function downloadGeneratedReports() {
-    await downloadTasks(generatedTasks);
-  }
-
-  async function downloadTasks(tasks: Task[]) {
-    for (const task of tasks) {
+    for (const task of generatedTasks) {
       await downloadGeneratedReport(task);
     }
   }
@@ -319,10 +315,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     completed,
     downloadGeneratedReport,
     downloadGeneratedReports,
-    downloadResultReports: () => downloadTasks(resultTasks),
     generatedTasks,
-    resultJob,
-    resultTasks,
     handleMainGenerateAction,
     handleRechargeSuccess,
     handleRetryTask,
@@ -330,8 +323,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     isClientDriving,
     isGeneratingJob,
     isJobLocked,
-    loadCurrentJob,
-    loadMemoryJobs: () => loadMemoryJobs(),
+    loadMemoryJobs,
     loginHref,
     mainButtonDisabled,
     mainButtonText,
