@@ -25,8 +25,10 @@ export default function MobileUploadPageClient() {
     activeTaskExpiryLabel,
     completed,
     downloadGeneratedReport,
-    downloadGeneratedReports,
+    downloadResultReports,
     generatedTasks,
+    resultJob,
+    resultTasks,
     handleMainGenerateAction,
     handleRechargeSuccess,
     handleRetryTask,
@@ -235,23 +237,24 @@ export default function MobileUploadPageClient() {
             <span>步骤 3</span>
             <h2>生成结果</h2>
           </div>
-          <button className={styles.textButton} type="button" disabled={generatedTasks.length === 0} onClick={downloadGeneratedReports}>下载全部</button>
+          <button className={styles.textButton} type="button" disabled={resultTasks.length === 0} onClick={downloadResultReports}>下载全部</button>
         </div>
 
-        {activeJob ? (
+        {resultJob ? (
           <div className={styles.notice}>
             <strong>云端记忆提示</strong>
             <span>生成图片仅保留 1 小时，请及时下载。</span>
+            {resultJob.id !== activeJob?.id ? <small>显示最近一次可用报告</small> : null}
             {activeTaskExpiryLabel ? <b>{activeTaskExpiryLabel}</b> : null}
           </div>
         ) : null}
 
-        {generatedTasks.length > 0 ? (
+        {resultTasks.length > 0 ? (
           <div className={styles.outputGrid}>
-            {generatedTasks.map((task) => {
+            {resultTasks.map((task) => {
               if (!task.outputUrl) return null;
               const taskIndex = sortedTasks.findIndex((item) => item.id === task.id);
-              const isActive = taskIndex === activeReportIndex;
+              const isActive = resultJob?.id === activeJob?.id && taskIndex === activeReportIndex;
 
               return (
                 <button

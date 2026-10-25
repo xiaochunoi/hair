@@ -84,6 +84,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const photoRequirementMessage = !isJobLocked && files.length !== maxPhotos ? "必须上传两张照片：大头照和全身照各一张，上传完整后才能生成。" : "";
   const canStartNewGeneration = files.length === maxPhotos && !loading && !isClientDriving && authLoaded && !isJobLocked;
   const generatedTasks = sortedTasks.filter((task) => task.outputUrl);
+  const resultJob = generatedTasks.length > 0 ? activeJob : memoryJobs.find((item) => item.tasks.some((task) => task.outputUrl));
+  const resultTasks = (resultJob?.tasks ?? []).filter((task) => task.outputUrl && !task.outputExpired);
   const activeTask = sortedTasks[activeReportIndex];
   const activeTaskExpiryLabel = getTaskExpiryLabel(activeTask, now);
   const progressTitle = getProgressTitle(activeJob, generationState);
@@ -138,7 +140,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
       if (refreshing || document.visibilityState !== "visible") return;
       refreshing = true;
       try {
-        await loadCurrentJob();
+        await Promise.all([loadCurrentJob(), loadMemoryJobs()]);
       } finally {
         refreshing = false;
       }
@@ -299,7 +301,11 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   }
 
   async function downloadGeneratedReports() {
-    for (const task of generatedTasks) {
+    await downloadTasks(generatedTasks);
+  }
+
+  async function downloadTasks(tasks: Task[]) {
+    for (const task of tasks) {
       await downloadGeneratedReport(task);
     }
   }
@@ -313,7 +319,10 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     completed,
     downloadGeneratedReport,
     downloadGeneratedReports,
+    downloadResultReports: () => downloadTasks(resultTasks),
     generatedTasks,
+    resultJob,
+    resultTasks,
     handleMainGenerateAction,
     handleRechargeSuccess,
     handleRetryTask,
@@ -321,7 +330,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     isClientDriving,
     isGeneratingJob,
     isJobLocked,
-    loadMemoryJobs,
+    loadCurrentJob,
+    loadMemoryJobs: () => loadMemoryJobs(),
     loginHref,
     mainButtonDisabled,
     mainButtonText,
