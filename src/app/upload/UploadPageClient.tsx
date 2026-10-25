@@ -23,6 +23,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
     downloadGeneratedReports,
     generatedTasks,
     handleMainGenerateAction,
+    handleRechargeSuccess,
     handleRetryTask,
     isClientDriving,
     isGeneratingJob,
@@ -40,6 +41,8 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
     order,
     percent,
     progressTitle,
+    rechargeAttempt,
+    rechargeRequired,
     reportTemplates,
     retryingTaskId,
     setActiveReportIndex,
@@ -73,7 +76,12 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
     <main className="upload-page">
       <header className="topbar">
         <Link className="upload-brand" href={homeHref}>
-          <div className="logo">AI</div>
+          <div className="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" role="img">
+              <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+              <path d="M9 10h.01M15 10h.01M9 15c.8.67 1.8 1 3 1s2.2-.33 3-1" />
+            </svg>
+          </div>
           <div>
             <h1>形象报告生成台</h1>
             <p>上传2张照片 · 生成5张9:16高清分析报告</p>
@@ -126,7 +134,16 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                   }}
                 />
               </label>
-            )).flatMap((slot, index) => index === 0 ? [slot, <aside className="photo-tips-card" key="photo-tips" aria-label="拍照小贴士"><span className="photo-tips-icon" aria-hidden="true">💡</span><strong>拍照小贴士</strong><span>光线充足</span><span>正面拍摄 · 无滤镜</span></aside>] : [slot])}
+            )).flatMap((slot, index) => index === 0 ? [
+              slot,
+              <aside className="photo-tips-card" key="photo-tips" aria-label="拍照小贴士与效果示例">
+                <span className="photo-tips-icon" aria-hidden="true">💡</span>
+                <strong>拍照小贴士</strong>
+                <span>光线充足</span>
+                <span>正面拍摄 · 无滤镜</span>
+                <Link className="photo-tips-example-link" href="/examples">查看完整效果示例 <span aria-hidden="true">→</span></Link>
+              </aside>
+            ] : [slot])}
           </div>
 
           <div className="upload-note">
@@ -161,7 +178,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
         <div className="generate-head">
           <div>
             <h3>生成流程</h3>
-            <p>上传完成后点击开始生成。系统会连续生成 5 张报告图；生成过程中请勿刷新、关闭页面、退出登录或离开本站。</p>
+            <p>先充值，然后上传完成后点击开始生成。系统会连续生成 5 张报告图</p>
             {order ? <p className="job-meta">订单号：{order.order.orderNo} · 订单状态：{order.order.status}</p> : null}
           </div>
 
@@ -176,7 +193,10 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
             {activeJob ? <small>{completed}/{total} · Job {activeJob.id} · {activeJob.status}{isClientDriving ? " · 本站内持续生成中" : ""}</small> : null}
           </div>
 
-          <button className="btn btn-primary" type="button" disabled={mainButtonDisabled} onClick={handleMainGenerateAction} title={isJobLocked ? uploadLockedMessage : undefined}>{mainButtonText}</button>
+          <button className="btn btn-primary" type="button" disabled={mainButtonDisabled} onClick={() => void handleMainGenerateAction()} title={isJobLocked ? uploadLockedMessage : undefined}>{mainButtonText}</button>
+          {rechargeRequired ? (
+            <QuickRechargeButton key={rechargeAttempt} autoStart onPaymentSuccess={handleRechargeSuccess} className="payment-trigger-hidden">立即充值</QuickRechargeButton>
+          ) : null}
         </div>
 
         {photoRequirementMessage ? <p className="inline-message error" role="status">{photoRequirementMessage}</p> : null}

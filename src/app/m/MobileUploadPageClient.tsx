@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import QuickRechargeButton from "@/app/recharge/QuickRechargeButton";
 import { REFERRAL_REGISTRATIONS_PER_REWARD } from "@/lib/billing/packages";
 import { useUploadGenerationController } from "@/app/upload/useUploadGenerationController";
 import { formatDateTime, getDisplayTaskName, getMemoryJobStatus, getTaskExpiryLabel, getUserFacingTaskError, getVisualTaskStatus } from "@/app/upload/uploadShared";
@@ -27,6 +28,7 @@ export default function MobileUploadPageClient() {
     downloadGeneratedReports,
     generatedTasks,
     handleMainGenerateAction,
+    handleRechargeSuccess,
     handleRetryTask,
     isClientDriving,
     isGeneratingJob,
@@ -43,6 +45,8 @@ export default function MobileUploadPageClient() {
     now,
     percent,
     progressTitle,
+    rechargeAttempt,
+    rechargeRequired,
     reportTemplates,
     retryingTaskId,
     setActiveReportIndex,
@@ -85,6 +89,9 @@ export default function MobileUploadPageClient() {
         <span className={styles.badge}>9:16 竖版 · 5张报告</span>
         <h1>上传照片，生成<br />形象升级报告</h1>
         <p>上传大头照和全身照，两张照片缺一不可。系统会分析脸型五官、发型、眼镜、妆容和穿搭建议。</p>
+        <div className={styles.heroActions}>
+          <Link className={styles.exampleLink} href="/examples">查看完整效果示例 <span aria-hidden="true">→</span></Link>
+        </div>
         <div className={styles.heroStats}>
           <span>邀请 {REFERRAL_REGISTRATIONS_PER_REWARD} 位新好友首次注册，即可免费生成一次</span>
         </div>
@@ -101,7 +108,7 @@ export default function MobileUploadPageClient() {
           <p>当前图片生成仍受技术能力、上传照片清晰度、角度、光线、遮挡、发型露出程度等因素影响，系统不能保证生成结果与本人百分百相似，也不能保证每一张图都完全符合你的预期。</p>
           <p>报告图片中的文字、符号、边缘细节、手部、配饰、眼镜、发丝、服装纹理等位置，可能出现变形、错字、缺字、模糊、比例不自然或局部崩坏，这是现阶段 AI 图片生成常见情况。</p>
           <p>生成结果主要用于发型、妆容、穿搭和形象方向参考，不等同于真人写真、证件照、医学建议或专业线下设计定稿。介意相似度、文字准确性、细节稳定性或对结果有强确定性要求的用户，建议暂不下单。</p>
-          <p>生成过程中请勿退出页面或关闭浏览器；如果单张图片失败，可在页面内使用重试功能继续生成。</p>
+          <p>如果单张图片失败，可在页面内使用重试功能继续生成。</p>
           <p>一旦开始生成，将按系统资源消耗预留权益；成功图片才会扣除，失败图片可重试或按规则退回。所有生成图片仅供参考，请以实际发型师沟通、个人审美和现实执行效果为准。</p>
         </div>
       </section>
@@ -156,7 +163,10 @@ export default function MobileUploadPageClient() {
           {activeJob ? <p>Job {activeJob.id} · {activeJob.status}{isClientDriving ? " · 本站内持续生成中" : ""}</p> : <p>上传照片后点击底部按钮开始生成。</p>}
         </div>
 
-        <button className={styles.inlineGenerateButton} type="button" disabled={mainButtonDisabled} onClick={handleMainGenerateAction} title={isJobLocked ? uploadLockedMessage : undefined}>{mainButtonText}</button>
+        <button className={styles.inlineGenerateButton} type="button" disabled={mainButtonDisabled} onClick={() => void handleMainGenerateAction()} title={isJobLocked ? uploadLockedMessage : undefined}>{mainButtonText}</button>
+        {rechargeRequired ? (
+          <QuickRechargeButton key={rechargeAttempt} autoStart onPaymentSuccess={handleRechargeSuccess} className="payment-trigger-hidden">立即充值</QuickRechargeButton>
+        ) : null}
 
         {photoRequirementMessage ? <p className={`${styles.message} ${styles.messageError}`} role="status">{photoRequirementMessage}</p> : null}
         {message ? (

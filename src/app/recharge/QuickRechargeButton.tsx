@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type RechargeOrder = {
   id: string;
@@ -37,16 +37,26 @@ type PaymentStatusResponse = {
 type QuickRechargeButtonProps = {
   className?: string;
   children: React.ReactNode;
+  autoStart?: boolean;
+  onPaymentSuccess?: () => void | Promise<void>;
 };
 
 const SINGLE_GENERATION_PACKAGE_ID = "single_generation";
 
-export default function QuickRechargeButton({ className, children }: QuickRechargeButtonProps) {
+export default function QuickRechargeButton({ className, children, autoStart = false, onPaymentSuccess }: QuickRechargeButtonProps) {
   const [order, setOrder] = useState<RechargeOrder | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState("");
+  const autoStartedRef = useRef(false);
+  const paymentCompletedRef = useRef(false);
+
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return;
+    autoStartedRef.current = true;
+    void createRechargeOrder();
+  }, [autoStart]);
 
   useEffect(() => {
     if (!order || payment?.provider !== "alipay_f2f") return;
@@ -92,7 +102,7 @@ export default function QuickRechargeButton({ className, children }: QuickRechar
       const data = await response.json() as PaymentStatusResponse;
       if (!response.ok) throw new Error(data.message ?? "查询支付状态失败");
       if (data.paid) {
-        window.location.reload();
+        await completePayment();
         return;
       }
       if (data.expired) {
@@ -116,12 +126,25 @@ export default function QuickRechargeButton({ className, children }: QuickRechar
       const response = await fetch(`/api/recharge/orders/${order.id}/pay`, { method: "POST" });
       const data = await response.json() as { message?: string };
       if (!response.ok) throw new Error(data.message ?? "支付失败");
-      window.location.reload();
+      await completePayment();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "支付失败");
     } finally {
       setChecking(false);
     }
+  }
+
+  async function completePayment() {
+    if (paymentCompletedRef.current) return;
+    paymentCompletedRef.current = true;
+    setOrder(null);
+    setPayment(null);
+    setMessage("");
+    if (onPaymentSuccess) {
+      await onPaymentSuccess();
+      return;
+    }
+    window.location.reload();
   }
 
   function closePaymentSheet() {

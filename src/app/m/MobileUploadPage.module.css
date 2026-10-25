@@ -139,6 +139,32 @@
   line-height: 1.65;
 }
 
+.heroActions {
+  margin-top: 18px;
+}
+
+.exampleLink {
+  width: fit-content;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid rgba(127, 91, 47, .2);
+  border-radius: 999px;
+  background: rgba(255, 253, 249, .72);
+  color: #6f4d25;
+  font-size: 13px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.exampleLink span {
+  font-size: 17px;
+  line-height: 1;
+}
+
 .heroStats {
   display: flex;
   justify-content: space-between;

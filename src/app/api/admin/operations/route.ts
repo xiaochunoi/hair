@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { jsonError } from "@/lib/http";
 import { IMAGE_CREDIT_COST } from "@/lib/billing/packages";
 import { REPORT_TASKS } from "@/lib/domain/status";
-import { getBusinessHour } from "@/lib/analytics/business-time";
+import { getBusinessDayStart, getBusinessHour } from "@/lib/analytics/business-time";
 
 const ONLINE_WINDOW_MS = 2 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -21,20 +21,28 @@ export async function GET() {
     const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000);
     const oneHourAgo = new Date(now.getTime() - HOUR_MS);
     const oneDayAgo = new Date(now.getTime() - ONE_DAY_MS);
+    const todayStart = getBusinessDayStart(now);
+    const analyticsSince = todayStart < oneDayAgo ? todayStart : oneDayAgo;
 
     const [onlineVisitors, activeGenerating, generationOrders, generatedImageEvents, activities] = await Promise.all([
       prisma.visitorHeartbeat.count({ where: { lastSeenAt: { gte: onlineSince } } }),
       prisma.generateJob.count({ where: { status: { in: ["pending", "processing"] } } }),
       prisma.order.findMany({
-        where: { paidAt: { gte: oneDayAgo }, userId: { not: null } },
+        where: {
+          userId: { not: null },
+          OR: [
+            { paidAt: { gte: analyticsSince } },
+            { completedAt: { gte: todayStart } }
+          ]
+        },
         select: { id: true, paidAt: true, completedAt: true, status: true, creditCaptured: true, userId: true }
       }),
       prisma.creditLedger.findMany({
-        where: { type: CreditLedgerType.generation_capture, createdAt: { gte: oneDayAgo } },
+        where: { type: CreditLedgerType.generation_capture, createdAt: { gte: analyticsSince } },
         select: { createdAt: true, orderId: true }
       }),
       prisma.$queryRaw<Array<{ visitorId: string; userId: string | null; occurredAt: Date }>>(
-        Prisma.sql`SELECT "visitorId", "userId", "occurredAt" FROM "UsageActivity" WHERE "occurredAt" >= ${oneDayAgo}`
+        Prisma.sql`SELECT "visitorId", "userId", "occurredAt" FROM "UsageActivity" WHERE "occurredAt" >= ${analyticsSince}`
       )
     ]);
 
@@ -45,7 +53,7 @@ export async function GET() {
       twentyFourHours: countUniqueVisitorsSince(activities, oneDayAgo)
     };
 
-    const generationUserIds = new Set(generationOrders.flatMap((order) => order.userId ? [order.userId] : []));
+    const generationUserIds = new Set(generationOrders.flatMap((order) => order.userId && order.paidAt && order.paidAt >= oneDayAgo ? [order.userId] : []));
     const hourlyCounts = Array.from({ length: 24 }, (_, hour) => ({
       hour,
       label: `${String(hour).padStart(2, "0")}:00`,
@@ -56,19 +64,20 @@ export async function GET() {
     const usersByHour = Array.from({ length: 24 }, () => new Set<string>());
 
     for (const activity of activities) {
+      if (activity.occurredAt < todayStart) continue;
       usersByHour[getBusinessHour(activity.occurredAt)].add(activity.userId ?? activity.visitorId);
     }
     for (const order of generationOrders) {
-      if (!order.userId || !order.paidAt) continue;
+      if (!order.userId || !order.paidAt || order.paidAt < todayStart) continue;
       hourlyCounts[getBusinessHour(order.paidAt)].generationBatches += 1;
     }
     const imageEventCountsByOrder = new Map<string, number>();
     for (const event of generatedImageEvents) {
-      hourlyCounts[getBusinessHour(event.createdAt)].generatedImages += 1;
+      if (event.createdAt >= todayStart) hourlyCounts[getBusinessHour(event.createdAt)].generatedImages += 1;
       if (event.orderId) imageEventCountsByOrder.set(event.orderId, (imageEventCountsByOrder.get(event.orderId) ?? 0) + 1);
     }
     for (const order of generationOrders) {
-      if (order.status !== OrderStatus.completed || !order.completedAt) continue;
+      if (order.status !== OrderStatus.completed || !order.completedAt || order.completedAt < todayStart) continue;
       const expectedImages = order.creditCaptured > 0
         ? Math.max(1, Math.round(order.creditCaptured / IMAGE_CREDIT_COST))
         : REPORT_TASKS.length;

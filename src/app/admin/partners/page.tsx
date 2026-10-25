@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import AdminExportButton from "../AdminExportButton";
 
 type Summary = {
   activePartners: number;
@@ -187,7 +188,7 @@ export default function PartnerAdminPage() {
           <h1>推广、佣金与结算</h1>
           <p>默认每笔成功充值固定佣金 ¥10。每位主播可切换为固定金额或比例分佣，但任一时刻只启用一种；历史订单按成交时的规则快照保留。</p>
         </div>
-        <div className="admin-hero-actions"><span>当前账号：{currentUser?.email}</span><Link className="btn btn-secondary" href="/admin/partner-settlements">提现申请管理</Link><Link className="btn btn-secondary" href="/admin">用户次数管理</Link><Link className="btn btn-secondary" href="/upload">返回生成台</Link></div>
+        <div className="admin-hero-actions"><span>当前账号：{currentUser?.email}</span><AdminExportButton /><Link className="btn btn-secondary" href="/admin/partner-settlements">提现申请管理</Link><Link className="btn btn-secondary" href="/admin">用户次数管理</Link><Link className="btn btn-secondary" href="/upload">返回生成台</Link></div>
       </section>
 
       {message ? <p className={`inline-message ${isError ? "error" : "success"}`}>{message}</p> : null}

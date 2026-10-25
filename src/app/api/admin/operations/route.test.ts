@@ -31,7 +31,7 @@ import { GET } from "./route";
 describe("admin operations generation analytics", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-10-25T03:00:00Z"));
+    vi.setSystemTime(new Date("2026-10-25T15:00:00Z"));
     mocks.requireSuperAdminUser.mockResolvedValue({ id: "admin" });
     mocks.visitorHeartbeatCount.mockResolvedValue(2);
     mocks.generateJobCount.mockResolvedValue(0);
@@ -43,20 +43,54 @@ describe("admin operations generation analytics", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps cleaned generation batches and images in the 24-hour report", async () => {
+  it("excludes the previous Shanghai calendar day from today's hourly distribution", async () => {
+    mocks.orderFindMany.mockResolvedValue([
+      {
+        id: "previous-day-order",
+        userId: "user-previous",
+        paidAt: new Date("2026-10-24T15:30:00Z"),
+        completedAt: null,
+        status: OrderStatus.paid,
+        creditCaptured: 0
+      },
+      {
+        id: "today-order",
+        userId: "user-today",
+        paidAt: new Date("2026-10-24T16:30:00Z"),
+        completedAt: null,
+        status: OrderStatus.paid,
+        creditCaptured: 0
+      }
+    ]);
+    mocks.creditLedgerFindMany.mockResolvedValue([]);
+    mocks.queryRaw.mockResolvedValue([
+      { visitorId: "previous-visitor", userId: null, occurredAt: new Date("2026-10-24T15:30:00Z") },
+      { visitorId: "today-visitor", userId: null, occurredAt: new Date("2026-10-24T16:30:00Z") }
+    ]);
+
+    const response = await GET();
+    const data = await response.json();
+
+    expect(data.usersByWindow.twentyFourHours).toBe(2);
+    expect(data.generationUsers24h).toBe(2);
+    expect(data.hourly[23]).toMatchObject({ users: 0, generationBatches: 0 });
+    expect(data.hourly[0]).toMatchObject({ users: 1, generationBatches: 1 });
+  });
+
+  it("keeps cleaned generation batches and images in today's report", async () => {
     mocks.orderFindMany.mockResolvedValue([
       {
         id: "cleaned-order",
         userId: "user-1",
-        paidAt: new Date("2026-10-24T08:00:00Z"),
-        completedAt: new Date("2026-10-24T08:05:00Z"),
+        paidAt: new Date("2026-10-25T08:00:00Z"),
+        completedAt: new Date("2026-10-25T08:05:00Z"),
         status: OrderStatus.completed,
         creditCaptured: 20
       },
       {
         id: "cancelled-order",
         userId: "user-2",
-        paidAt: new Date("2026-10-24T09:00:00Z"),
+        paidAt: new Date("2026-10-25T09:00:00Z"),
         completedAt: null,
         status: OrderStatus.paid,
         creditCaptured: 0
@@ -78,8 +112,8 @@ describe("admin operations generation analytics", () => {
       {
         id: "transition-order",
         userId: "user-1",
-        paidAt: new Date("2026-10-24T10:00:00Z"),
-        completedAt: new Date("2026-10-24T10:10:00Z"),
+        paidAt: new Date("2026-10-25T10:00:00Z"),
+        completedAt: new Date("2026-10-25T10:10:00Z"),
         status: OrderStatus.completed,
         creditCaptured: 0
       }
@@ -87,7 +121,7 @@ describe("admin operations generation analytics", () => {
     mocks.creditLedgerFindMany.mockResolvedValue([
       {
         orderId: "transition-order",
-        createdAt: new Date("2026-10-24T10:09:00Z")
+        createdAt: new Date("2026-10-25T10:09:00Z")
       }
     ]);
 
@@ -103,15 +137,15 @@ describe("admin operations generation analytics", () => {
       {
         id: "live-order",
         userId: "user-1",
-        paidAt: new Date("2026-10-24T10:00:00Z"),
-        completedAt: new Date("2026-10-24T10:10:00Z"),
+        paidAt: new Date("2026-10-25T10:00:00Z"),
+        completedAt: new Date("2026-10-25T10:10:00Z"),
         status: OrderStatus.completed,
         creditCaptured: 20
       }
     ]);
     mocks.creditLedgerFindMany.mockResolvedValue(Array.from({ length: 5 }, (_, index) => ({
       orderId: "live-order",
-      createdAt: new Date(`2026-10-24T10:0${index + 1}:00Z`)
+      createdAt: new Date(`2026-10-25T10:0${index + 1}:00Z`)
     })));
 
     const response = await GET();

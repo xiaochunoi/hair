@@ -5,6 +5,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { createGenerationOrder, fetchCurrentJob, fetchJob, GenerationClientError, invalidateJob, retryTask, runJobOnce } from "./job-client";
 import type { CreatedOrder, GenerationState, JobDetail } from "./types";
 
+type StartGenerationResult = "started" | "recharge_required" | "auth_required" | "error";
+
 type GenerationContextValue = {
   order: CreatedOrder | null;
   job: JobDetail | null;
@@ -16,7 +18,7 @@ type GenerationContextValue = {
   isClientDriving: boolean;
   isGeneratingJob: boolean;
   isJobLocked: boolean;
-  startGeneration: (files: File[]) => Promise<void>;
+  startGeneration: (files: File[]) => Promise<StartGenerationResult>;
   retryFailedTask: (taskId: string) => Promise<void>;
   refreshJob: (jobId?: string) => Promise<JobDetail>;
   loadCurrentJob: () => Promise<JobDetail | null>;
@@ -62,10 +64,10 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
     activeJobTerminalRef.current = activeJob ? isTerminalJob(activeJob) : true;
   }, [activeJob]);
 
-  async function startGeneration(files: File[]) {
+  async function startGeneration(files: File[]): Promise<StartGenerationResult> {
     if (files.length !== 2) {
       setMessage("必须上传两张照片：大头照和全身照各一张。");
-      return;
+      return "error";
     }
     setLoading(true);
     setGenerationState("submitting");
@@ -81,19 +83,22 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
       setMessage("正在连续生成 5 张报告图。任务会在云端持续处理，您可随时关闭页面或退出登录，稍后回来查看结果。遇到服务繁忙时系统会自动重试。");
       setLoading(false);
       void runJobPollingLoop(data.job.id);
+      return "started";
     } catch (error) {
+      let result: StartGenerationResult = "error";
       if (error instanceof GenerationClientError) {
         if (error.status === 401) {
           router.push("/login?next=/upload");
-          return;
-        }
-        if (error.status === 402 || error.code === "INSUFFICIENT_GENERATION_PACKAGE") {
+          result = "auth_required";
+        } else if (error.status === 402 || error.code === "INSUFFICIENT_GENERATION_PACKAGE") {
           setShowRechargeLink(true);
+          result = "recharge_required";
         }
       }
       setMessage(error instanceof Error ? error.message : "创建生成任务失败");
       setGenerationState("error");
       setLoading(false);
+      return result;
     }
   }
 

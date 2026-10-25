@@ -60,6 +60,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memoryError, setMemoryError] = useState("");
   const [retryingTaskId, setRetryingTaskId] = useState<string | null>(null);
+  const [rechargeRequired, setRechargeRequired] = useState(false);
+  const [rechargeAttempt, setRechargeAttempt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
   const files = useMemo(() => photoSlots.map((slot) => slot.file).filter((file): file is File => Boolean(file)), [photoSlots]);
@@ -88,7 +90,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const mainButtonText = getGenerateButtonText({ activeJob, loading, generationState });
   const mainButtonDisabled = !canStartNewGeneration;
 
-  function handleMainGenerateAction() {
+  async function handleMainGenerateAction() {
     if (files.length !== maxPhotos) {
       setMessage("必须上传两张照片：大头照和全身照各一张。");
       return;
@@ -97,7 +99,26 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
       router.push(loginHref);
       return;
     }
-    void startGeneration(files);
+    const result = await startGeneration(files);
+    if (result === "recharge_required") {
+      setRechargeAttempt((current) => current + 1);
+      setRechargeRequired(true);
+      setShowRechargeLink(false);
+      setMessage("当前没有可用生成次数，请先完成充值；支付成功后将自动开始生成。");
+    }
+  }
+
+  async function handleRechargeSuccess() {
+    setShowRechargeLink(false);
+    setMessage("充值成功，正在开始生成报告...");
+    await loadCurrentUser();
+    const result = await startGeneration(files);
+    if (result === "recharge_required") {
+      setRechargeAttempt((current) => current + 1);
+      setRechargeRequired(true);
+      return;
+    }
+    setRechargeRequired(false);
   }
 
   useEffect(() => {
@@ -209,6 +230,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setVisualTaskProgress({});
     setMessage("已退出登录。");
     setShowRechargeLink(false);
+    setRechargeRequired(false);
   }
 
   function updatePhotoSlot(key: UploadSlotKey, selected: FileList | null) {
@@ -222,6 +244,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setVisualTaskProgress({});
     resetGenerationState();
     setShowRechargeLink(false);
+    setRechargeRequired(false);
     setMessage(file ? "照片已上传；大头照和全身照都上传后才能开始生成。" : "未选择有效图片。请上传 JPG / PNG / WEBP 照片。");
   }
 
@@ -271,6 +294,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     downloadGeneratedReports,
     generatedTasks,
     handleMainGenerateAction,
+    handleRechargeSuccess,
     handleRetryTask,
     homeHref,
     isClientDriving,
@@ -289,6 +313,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     order,
     percent,
     progressTitle,
+    rechargeAttempt,
+    rechargeRequired,
     reportTemplates,
     retryingTaskId,
     setActiveReportIndex,

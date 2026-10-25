@@ -72,7 +72,7 @@ export default function AdminOperationsPanel() {
       <div className="admin-analytics-grid">
         <section className="panel operations-chart-panel">
           <div className="operations-chart-head">
-            <div><h3>24 小时使用分布</h3><p>每小时活跃用户、完整生成批次和成功出图数；点击柱形查看详情。</p></div>
+            <div><h3>今日使用分布</h3><p>北京时间今天每小时的活跃用户、完整生成批次和成功出图数；点击柱形查看详情。</p></div>
             <span>{peakHour ? `高峰 ${peakHour.label} · ${peakHour.users} 人` : "暂无数据"}</span>
           </div>
           <HourlyUsageChart rows={data?.hourly ?? []} selectedHour={selectedHour} onSelectHour={setSelectedHour} />
@@ -98,7 +98,7 @@ function Metric({ label, value, detail, tone }: { label: string; value: number |
 
 function HourlyUsageChart({ rows, selectedHour, onSelectHour }: { rows: OperationsData["hourly"]; selectedHour: number | null; onSelectHour: (hour: number | null) => void }) {
   const max = Math.max(...rows.map((row) => row.users), 1);
-  return <div className="hourly-chart" role="group" aria-label="24 小时活跃用户柱状图">{rows.map((row) => {
+  return <div className="hourly-chart" role="group" aria-label="今日每小时活跃用户柱状图">{rows.map((row) => {
     const active = selectedHour === row.hour;
     return <button key={row.hour} className={active ? "active" : ""} type="button" onClick={() => onSelectHour(active ? null : row.hour)} aria-pressed={active} aria-label={`${row.label} 到 ${String((row.hour + 1) % 24).padStart(2, "0")}:00，${row.users} 位活跃用户，${row.generationBatches} 个生成批次，成功生成 ${row.generatedImages} 张图片`}><span className="hourly-bar-wrap"><span className="hourly-bar" style={{ height: `${Math.max(4, row.users / max * 100)}%` }} /></span><small>{row.hour % 3 === 0 ? row.label : ""}</small></button>;
   })}</div>;

@@ -146,9 +146,17 @@ body:has(.upload-page) {
   color: #fff;
   display: grid;
   place-items: center;
-  font-weight: 900;
-  letter-spacing: -0.04em;
   box-shadow: 0 10px 24px rgba(111, 85, 51, 0.22);
+}
+
+.upload-page .logo svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .upload-page .upload-brand h1 {
@@ -330,6 +338,43 @@ body:has(.upload-page) {
   font-size: 13px;
   line-height: 1.7;
   max-width: 720px;
+}
+
+.upload-page .upload-heading-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.upload-page .example-entry {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid rgba(155, 122, 79, .24);
+  border-radius: 999px;
+  background: rgba(255, 253, 249, .72);
+  color: var(--upload-primary-dark);
+  font-size: 12px;
+  font-weight: 900;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: .2s ease;
+}
+
+.upload-page .example-entry:hover {
+  transform: translateY(-1px);
+  border-color: rgba(155, 122, 79, .44);
+  background: #fff;
+}
+
+.upload-page .example-entry span {
+  font-size: 16px;
+  line-height: 1;
 }
 
 .upload-page .step-badge,
@@ -1815,6 +1860,10 @@ body:has(.upload-page) {
   width: min(260px, 100%);
 }
 
+.payment-trigger-hidden {
+  display: none;
+}
+
 .payment-sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -2157,9 +2206,16 @@ body:has(.upload-page) {
   }
 
   .recharge-page .referral-reward-visual,
-  .recharge-page .referral-steps,
-  .recharge-page .referral-generate-link {
+  .recharge-page .referral-steps {
     display: none;
+  }
+
+  .recharge-page .referral-generate-link {
+    display: flex;
+    min-height: 52px;
+    margin-top: 0;
+    border-radius: 14px;
+    font-size: 16px;
   }
 
   .recharge-page .referral-sidebar {
@@ -2526,6 +2582,50 @@ body:has(.upload-page) {
   white-space: nowrap;
 }
 
+.admin-export-backdrop {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(34, 25, 19, .55);
+  backdrop-filter: blur(8px);
+}
+
+.admin-export-dialog {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  display: grid;
+  gap: 18px;
+  padding: 30px;
+  color: var(--ink);
+  white-space: normal;
+}
+
+.admin-export-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.admin-export-head h2 { margin: 8px 0; font-family: "Noto Serif SC", serif; font-size: clamp(28px, 4vw, 40px); letter-spacing: -.04em; }
+.admin-export-head p { margin: 0; color: var(--muted); line-height: 1.65; }
+.admin-export-close { border: 0; padding: 0; color: var(--muted); background: transparent; font-size: 34px; line-height: 1; cursor: pointer; }
+.admin-export-fieldset { display: grid; gap: 14px; margin: 0; padding: 18px; border: 1px solid var(--line); border-radius: 20px; }
+.admin-export-fieldset legend { padding: 0 7px; color: var(--accent-dark); font-weight: 900; }
+.admin-export-fieldset > small { color: var(--muted); font-size: 12px; }
+.admin-export-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-export-presets button { border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; color: var(--muted); background: rgba(255,255,255,.55); font-weight: 800; cursor: pointer; }
+.admin-export-presets button.active { color: #fff; border-color: var(--accent-dark); background: var(--accent-dark); }
+.admin-export-dates { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 12px; }
+.admin-export-dates label { display: grid; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 900; }
+.admin-export-dates > span { padding-bottom: 13px; color: var(--muted); }
+.admin-export-sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.admin-export-sections label { display: flex; align-items: flex-start; gap: 10px; min-height: 105px; padding: 15px; border: 1px solid var(--line); border-radius: 17px; background: rgba(255,255,255,.45); cursor: pointer; }
+.admin-export-sections label.selected { border-color: rgba(145,75,50,.5); background: rgba(185,111,74,.1); }
+.admin-export-sections input { margin-top: 3px; }
+.admin-export-sections span { display: grid; gap: 7px; }
+.admin-export-sections strong { color: var(--ink); }
+.admin-export-sections small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.admin-export-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
 .admin-toolbar {
   display: flex;
   align-items: end;
@@ -2715,9 +2815,18 @@ body:has(.upload-page) {
   }
 
   .admin-search-row,
-  .admin-credit-stats {
+  .admin-credit-stats,
+  .admin-export-dates,
+  .admin-export-sections {
     grid-template-columns: 1fr;
   }
+
+  .admin-export-backdrop { padding: 10px; }
+  .admin-export-dialog { max-height: calc(100vh - 20px); padding: 21px; }
+  .admin-export-head { flex-direction: column; }
+  .admin-export-close { position: absolute; align-self: flex-end; }
+  .admin-export-dates > span { display: none; }
+  .admin-export-actions .btn { flex: 1; }
 }
 
 .partner-admin-page,
@@ -2756,6 +2865,34 @@ body:has(.upload-page) {
 .upload-page .photo-tips-card strong {
   color: var(--upload-text-main);
   font-size: 15px;
+}
+
+.upload-page .photo-tips-example-link {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 5px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--upload-primary), var(--upload-primary-dark));
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: 0 8px 18px rgba(111, 85, 51, .16);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.upload-page .photo-tips-example-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 11px 22px rgba(111, 85, 51, .22);
+}
+
+.upload-page .photo-tips-example-link span {
+  font-size: 14px;
 }
 
 .upload-page .photo-tips-card span:not(.photo-tips-icon) {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import AdminOperationsPanel from "./AdminOperationsPanel";
 import AdminAnnouncementPanel from "./AdminAnnouncementPanel";
+import AdminExportButton from "./AdminExportButton";
 
 type CurrentUser = { id: string; email: string; role?: string; unlimitedGenerations?: boolean; isSuperAdmin?: boolean };
 
@@ -179,6 +180,7 @@ export default function AdminPage() {
         </div>
         <div className="admin-hero-actions">
           <span>当前账号：{currentUser.email}</span>
+          <AdminExportButton />
           <Link className="btn btn-secondary" href="/admin/partners">主播合作后台</Link>
           <Link className="btn btn-secondary" href="/upload">返回生成台</Link>
         </div>
