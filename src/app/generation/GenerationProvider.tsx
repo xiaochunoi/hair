@@ -183,7 +183,7 @@ export function GenerationProvider({ children }: Readonly<{ children: React.Reac
   function finishByJob(nextJob: JobDetail) {
     setJob(nextJob);
     setGenerationState(isCompletedJob(nextJob) ? "completed" : "partial_failed");
-    setMessage(isCompletedJob(nextJob) ? "5 张报告图已全部生成完成，图片将保留 1 小时，请及时下载。" : getPartialFailureMessage(nextJob));
+    setMessage(isCompletedJob(nextJob) ? "5 张报告图已全部生成完成，图片将保留 24 小时，请及时下载。" : getPartialFailureMessage(nextJob));
   }
 
   async function retryFailedTask(taskId: string) {

@@ -241,7 +241,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                   {task?.stage && task.status !== "failed" ? <p>{`阶段：${task.stage}`}</p> : null}
                   {!task && report.detail ? <p>{report.detail}</p> : null}
                   {task?.status === "retrying" || task?.status === "failed" ? <p className="task-error">{getUserFacingTaskError(task)}</p> : null}
-                {task?.outputExpired ? <p className="task-error">图片已超过 1 小时保留时间，无法预览或下载。</p> : null}
+                {task?.outputExpired ? <p className="task-error">图片已超过 24 小时保留时间，无法预览或下载。</p> : null}
                   {task?.outputUrl ? <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : null}
                   {task && canRetryTask(task) ? (
                     <button
@@ -286,7 +286,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
         {activeJob ? (
           <div className="retention-notice">
             <strong>云端记忆提示</strong>
-            <span>生成图片存储在云端 COS，仅保留 1 小时。倒计时结束后将自动删除，请及时下载保存。</span>
+            <span>生成图片存储在云端 COS，仅保留 24 小时。倒计时结束后将自动删除，请及时下载保存。</span>
             {activeTaskExpiryLabel ? <b>{activeTaskExpiryLabel}</b> : null}
           </div>
         ) : null}
@@ -326,14 +326,14 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
           <div>
             <span className="mini-badge">记忆库</span>
             <h3>生成记录记忆库</h3>
-            <p>这里保存当前账号 1 小时内可预览和下载的生成图片；如果部分图片失败，可点击失败图片的“重试”继续生成。</p>
+            <p>这里保存当前账号 24 小时内可预览和下载的生成图片；如果部分图片失败，可点击失败图片的“重试”继续生成。</p>
           </div>
           {user ? <button className="btn btn-ghost" type="button" disabled={memoryLoading} onClick={loadMemoryJobs}>{memoryLoading ? "刷新中..." : "刷新记忆库"}</button> : null}
         </div>
 
         <div className="retention-notice memory-retention">
           <strong>保存规则</strong>
-          <span>生成图片会进入 COS 云端存储并保留 1 小时。过期后会自动从记忆库和云端存储中清理，请及时下载保存。</span>
+          <span>生成图片会进入 COS 云端存储并保留 24 小时。过期后会自动从记忆库和云端存储中清理，请及时下载保存。</span>
         </div>
 
         {!user ? (
@@ -343,7 +343,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
         ) : memoryLoading && visibleMemoryJobs.length === 0 ? (
           <div className="memory-empty">正在读取记忆库...</div>
         ) : visibleMemoryJobs.length === 0 ? (
-          <div className="memory-empty">生成完成的报告会出现在这里，图片仅保留 1 小时，请及时下载。</div>
+          <div className="memory-empty">生成完成的报告会出现在这里，图片仅保留 24 小时，请及时下载。</div>
         ) : (
           <div className="memory-job-list">
             {visibleMemoryJobs.map((memoryJob) => {
@@ -376,7 +376,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
                           <div className="memory-card-body">
                             <span>{String(task.imageNo).padStart(2, "0")}</span>
                             <strong>{getDisplayTaskName(task)}</strong>
-                            <small>{task.status === "failed" ? getUserFacingTaskError(task) : expiryLabel || "生成图片仅保留 1 小时"}</small>
+                            <small>{task.status === "failed" ? getUserFacingTaskError(task) : expiryLabel || "生成图片仅保留 24 小时"}</small>
                             {task.outputUrl ? (
                               <button className="task-link" type="button" onClick={() => downloadGeneratedReport(task)}>下载</button>
                             ) : task.outputExpired ? (

@@ -211,7 +211,7 @@ export default function MobileUploadPageClient() {
                 {task?.stage && task.status !== "failed" ? <p>阶段：{task.stage}</p> : null}
                 {!task ? <p>{report.detail}</p> : null}
                 {task?.status === "retrying" || task?.status === "failed" ? <p className={styles.taskError}>{getUserFacingTaskError(task)}</p> : null}
-                {task?.outputExpired ? <p className={styles.taskError}>图片已超过 1 小时保留时间，无法预览或下载。</p> : null}
+                {task?.outputExpired ? <p className={styles.taskError}>图片已超过 24 小时保留时间，无法预览或下载。</p> : null}
                 <div className={styles.taskProgressTop}>
                   <span>{progress.label}</span>
                   {progress.showProgress ? <b>{progress.percent}%</b> : null}
@@ -246,7 +246,7 @@ export default function MobileUploadPageClient() {
         {activeJob ? (
           <div className={styles.notice}>
             <strong>云端记忆提示</strong>
-            <span>生成图片仅保留 1 小时，请及时下载。</span>
+            <span>生成图片仅保留 24 小时，请及时下载。</span>
             {activeTaskExpiryLabel ? <b>{activeTaskExpiryLabel}</b> : null}
           </div>
         ) : null}
@@ -291,7 +291,7 @@ export default function MobileUploadPageClient() {
         </div>
 
         {!user ? (
-          <div className={styles.empty}>登录后可查看 1 小时内可下载的生成图片。</div>
+          <div className={styles.empty}>登录后可查看 24 小时内可下载的生成图片。</div>
         ) : memoryError ? (
           <div className={`${styles.empty} ${styles.errorEmpty}`}>{memoryError}</div>
         ) : memoryLoading && visibleMemoryJobs.length === 0 ? (
@@ -324,7 +324,7 @@ export default function MobileUploadPageClient() {
                         <article className={`${styles.memoryCard} ${expired ? styles.expired : ""}`} key={task.id}>
                           {task.outputUrl ? <img src={task.outputUrl} alt={`记忆库报告图 ${task.imageNo}`} /> : <div>{task.status === "failed" ? "生成失败" : "已过期"}</div>}
                           <strong>{String(task.imageNo).padStart(2, "0")} · {getDisplayTaskName(task)}</strong>
-                          <small>{task.status === "failed" ? getUserFacingTaskError(task) : expiryLabel || "生成图片仅保留 1 小时"}</small>
+                          <small>{task.status === "failed" ? getUserFacingTaskError(task) : expiryLabel || "生成图片仅保留 24 小时"}</small>
                           {task.outputUrl ? <button type="button" onClick={() => downloadGeneratedReport(task)}>下载</button> : task.outputExpired ? <em>无法下载</em> : null}
                           {canRetryTask(task) ? (
                             <button type="button" disabled={isClientDriving || retryingTaskId === task.id} onClick={() => handleRetryTask(task)}>

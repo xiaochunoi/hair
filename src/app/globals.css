@@ -2594,9 +2594,11 @@ body:has(.upload-page) {
 }
 
 .admin-export-dialog {
+  position: relative;
   width: min(760px, 100%);
-  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   gap: 18px;
   padding: 30px;
@@ -2822,9 +2824,9 @@ body:has(.upload-page) {
   }
 
   .admin-export-backdrop { padding: 10px; }
-  .admin-export-dialog { max-height: calc(100vh - 20px); padding: 21px; }
-  .admin-export-head { flex-direction: column; }
-  .admin-export-close { position: absolute; align-self: flex-end; }
+  .admin-export-dialog { max-height: calc(100dvh - 20px); padding: 21px; }
+  .admin-export-head { flex-direction: column; padding-right: 30px; }
+  .admin-export-close { position: absolute; top: 21px; right: 21px; }
   .admin-export-dates > span { display: none; }
   .admin-export-actions .btn { flex: 1; }
 }

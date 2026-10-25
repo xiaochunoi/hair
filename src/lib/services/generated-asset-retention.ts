@@ -1,6 +1,6 @@
 import { AssetKind, type Prisma } from "@prisma/client";
 
-export const generatedAssetRetentionMs = 60 * 60 * 1000;
+export const generatedAssetRetentionMs = 24 * 60 * 60 * 1000;
 
 export function generatedAssetExpiresAt(createdAt = new Date()) {
   return new Date(createdAt.getTime() + generatedAssetRetentionMs);

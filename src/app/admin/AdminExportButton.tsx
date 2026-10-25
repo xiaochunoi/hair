@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 type Preset = "today" | "yesterday" | "7d" | "30d" | "month" | "custom";
 type SectionKey = "operations" | "partners" | "finance";
@@ -15,6 +16,13 @@ export default function AdminExportButton({ className = "btn btn-primary" }: { c
   const [sections, setSections] = useState<Record<SectionKey, boolean>>({ operations: true, partners: true, finance: true });
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [open]);
 
   function selectPreset(nextPreset: Preset) {
     setPreset(nextPreset);
@@ -69,7 +77,7 @@ export default function AdminExportButton({ className = "btn btn-primary" }: { c
   return (
     <>
       <button className={className} type="button" onClick={() => { setMessage(""); setOpen(true); }}>导出运营报表</button>
-      {open ? (
+      {open ? createPortal(
         <div className="admin-export-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !exporting) setOpen(false); }}>
           <section className="panel admin-export-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-export-title">
             <div className="admin-export-head">
@@ -110,7 +118,8 @@ export default function AdminExportButton({ className = "btn btn-primary" }: { c
               <button className="btn btn-primary" type="button" disabled={exporting} onClick={() => void download()}>{exporting ? "正在生成 Excel..." : "下载 Excel"}</button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       ) : null}
     </>
   );

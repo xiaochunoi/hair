@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import hairstyleExample from "../../../public/examples/02-hairstyle.png";
+import makeupOutfitExample from "../../../public/examples/04-makeup-outfit.png";
 import styles from "./ExamplesPage.module.css";
 
 export const metadata: Metadata = {
@@ -29,7 +31,7 @@ const reports = [
     description: "识别脸型、五官比例与个人视觉特征。"
   },
   {
-    src: "/examples/02-hairstyle.png",
+    src: hairstyleExample,
     number: "02",
     title: "发型推荐",
     description: "结合脸型与气质，给出更适合的发型方向。"
@@ -41,7 +43,7 @@ const reports = [
     description: "分析镜框形状、尺寸和风格的适配方向。"
   },
   {
-    src: "/examples/04-makeup-outfit.png",
+    src: makeupOutfitExample,
     number: "04",
     title: "妆容与穿搭",
     description: "提供色彩、妆容和日常穿搭的组合建议。"
