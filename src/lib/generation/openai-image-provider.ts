@@ -1,5 +1,6 @@
 import type { Asset } from "@prisma/client";
 import type { ReportTemplate } from "@/lib/templates/report-template";
+import type { TaskReferenceImage } from "@/lib/generation/task-reference-images";
 import { readObject } from "@/lib/storage";
 
 type RenderedPrompt = {
@@ -18,7 +19,7 @@ export async function generateReportImage(input: {
   prompt: RenderedPrompt;
   template: ReportTemplate;
   sourceAssets: Asset[];
-  referenceAssets: Asset[];
+  referenceImages: TaskReferenceImage[];
   signal?: AbortSignal;
 }): Promise<GeneratedImage | null> {
   if (process.env.IMAGE_GENERATION_PROVIDER !== "openai-compatible") {
@@ -40,14 +41,18 @@ export async function generateReportImage(input: {
   form.append("output_format", outputFormat);
 
   const imageField = process.env.IMAGE_API_IMAGE_FIELD ?? "image";
-  const referenceImages = [...input.sourceAssets, ...input.referenceAssets];
-  if (referenceImages.length === 0) {
+  if (input.sourceAssets.length === 0) {
     throw new Error("缺少参考照片，无法生成形象报告图");
   }
 
-  for (const asset of referenceImages) {
+  for (const asset of input.sourceAssets) {
     const bytes = await readObject(asset.objectKey, asset.storageProvider);
     const file = new File([new Uint8Array(bytes)], asset.originalName ?? `${asset.id}.${extensionFromMime(asset.mimeType)}`, { type: asset.mimeType });
+    form.append(imageField, file);
+  }
+
+  for (const referenceImage of input.referenceImages) {
+    const file = new File([new Uint8Array(referenceImage.bytes)], referenceImage.fileName, { type: referenceImage.mimeType });
     form.append(imageField, file);
   }
 

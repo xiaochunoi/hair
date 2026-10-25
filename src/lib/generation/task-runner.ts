@@ -5,6 +5,7 @@ import { canRunTask } from "@/lib/domain/task-state-machine";
 import { classifyUnknownError, getNextRetryPlan } from "@/lib/domain/retry-policy";
 import { buildMockPng, buildRenderedPrompt, selectSourceAssetIdsForTask } from "@/lib/generation/prompt";
 import { generateReportImage } from "@/lib/generation/openai-image-provider";
+import { loadTaskReferenceImages } from "@/lib/generation/task-reference-images";
 import { captureTaskCredits } from "@/lib/services/credit-service";
 import { refreshJobProgress } from "@/lib/services/order-service";
 import { generatedAssetExpiresAt } from "@/lib/services/generated-asset-retention";
@@ -190,6 +191,7 @@ export async function runTask(taskId: string, userId?: string) {
     const sourceAssetIds = selectSourceAssetIdsForTask(task.taskType, task.job.order);
     const sourceAssets = await loadAssetsInOrder(sourceAssetIds, task.job.userId);
     if (sourceAssets.length === 0) throw new Error("缺少源照片资产，无法生成报告图");
+    const referenceImages = await loadTaskReferenceImages(task.taskType);
 
     const renderedPrompt = buildRenderedPrompt(template, task.job.order, sourceAssets, []);
 
@@ -200,7 +202,7 @@ export async function runTask(taskId: string, userId?: string) {
       prompt: renderedPrompt,
       template,
       sourceAssets,
-      referenceAssets: []
+      referenceImages
     }, config.taskTimeoutMs);
     const image = generated ?? {
       bytes: buildMockPng(template, task.job.order),
