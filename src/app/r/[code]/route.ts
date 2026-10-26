@@ -36,7 +36,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }).catch(() => null);
 
   const landingPath = validatePartnerLandingPath(attributionLink.landingPath);
-  const landingUrl = new URL("/register", request.url);
+  const landingUrl = new URL("/register", process.env.APP_BASE_URL || request.url);
   landingUrl.searchParams.set("partner", attributionLink.code);
   landingUrl.searchParams.set("next", landingPath);
   const response = NextResponse.redirect(landingUrl);
