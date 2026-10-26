@@ -15,6 +15,13 @@ export type GeneratedImage = {
   providerMetadata: unknown;
 };
 
+export class ImageProviderHttpError extends Error {
+  constructor(public readonly status: number, details: string) {
+    super(`image_provider_http_status=${status}: ${details}`);
+    this.name = "ImageProviderHttpError";
+  }
+}
+
 export async function generateReportImage(input: {
   prompt: RenderedPrompt;
   template: ReportTemplate;
@@ -68,7 +75,7 @@ export async function generateReportImage(input: {
   const contentType = response.headers.get("content-type") ?? "";
   if (!response.ok) {
     const message = contentType.includes("application/json") ? JSON.stringify(await response.json()) : await response.text();
-    throw new Error(`图片生成接口调用失败：${response.status} ${message}`);
+    throw new ImageProviderHttpError(response.status, message);
   }
 
   if (contentType.startsWith("image/")) {

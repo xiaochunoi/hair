@@ -2,7 +2,7 @@ import { AssetKind, AssetStatus, JobStatus, TaskStage, TaskStatus, type Asset, t
 import { prisma } from "@/lib/db/prisma";
 import { areDependenciesSatisfied, getBlockingDependencies } from "@/lib/domain/dependencies";
 import { canRunTask } from "@/lib/domain/task-state-machine";
-import { classifyUnknownError, getNextRetryPlan } from "@/lib/domain/retry-policy";
+import { classifyUnknownError, getNextRetryPlan, retryBatchAttempts } from "@/lib/domain/retry-policy";
 import { buildMockPng, buildRenderedPrompt, selectSourceAssetIdsForTask } from "@/lib/generation/prompt";
 import { generateReportImage } from "@/lib/generation/openai-image-provider";
 import { loadTaskReferenceImages } from "@/lib/generation/task-reference-images";
@@ -89,7 +89,7 @@ export async function finalizeExpiredGenerationTasks(input: { jobId?: string; us
         ...(retryPlan
           ? {
               nextRunAt: retryPlan.nextRunAt,
-              attemptCount: task.attemptCount >= task.maxAttempts ? 0 : undefined
+              attemptCount: retryPlan.resetAttemptCount ? 0 : undefined
             }
           : { nextRunAt: null, completedAt: new Date() }),
         lastErrorCode: "TIMEOUT",
@@ -291,7 +291,7 @@ export async function runTask(taskId: string, userId?: string) {
         ...(retryPlan
           ? {
               nextRunAt: retryPlan.nextRunAt,
-              attemptCount: latest.attemptCount >= latest.maxAttempts ? 0 : undefined
+              attemptCount: retryPlan.resetAttemptCount ? 0 : undefined
             }
           : { nextRunAt: null, completedAt: new Date() }),
         lastErrorCode: classified.code,
@@ -331,7 +331,7 @@ async function getRetryRound(taskId: string) {
     where: {
       taskId,
       toStatus: "retrying",
-      attemptNo: { gte: 3 }
+      attemptNo: { gte: retryBatchAttempts }
     }
   });
 }

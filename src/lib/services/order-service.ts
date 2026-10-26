@@ -186,6 +186,7 @@ export async function createOrderWithTasks(input: {
             taskName: task.taskName,
             templateId: task.templateId,
             templateVersion: task.templateVersion,
+            maxAttempts: 15,
             dependencyJson: task.dependencies,
             creditCost: IMAGE_CREDIT_COST,
             inputJson: {

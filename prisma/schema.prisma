@@ -677,7 +677,7 @@ model GenerateTaskItem {
   inputJson          Json?
   renderedPromptJson Json?
   attemptCount       Int         @default(0)
-  maxAttempts        Int         @default(3)
+  maxAttempts        Int         @default(15)
   nextRunAt          DateTime?
   lockedBy           String?
   lockedAt           DateTime?
