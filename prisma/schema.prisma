@@ -280,7 +280,7 @@ model Partner {
   user                      SessionUser           @relation("PartnerAccount", fields: [userId], references: [id])
   status                    PartnerStatus         @default(active)
   commissionMode            PartnerCommissionMode @default(fixed)
-  fixedCommissionFen        Int                   @default(1000)
+  fixedCommissionFen        Int                   @default(500)
   commissionRateBasisPts    Int                   @default(1000)
   payoutInstructions        String?
   notes                     String?

@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 export const PARTNER_ATTRIBUTION_COOKIE = "partner_attribution";
 export const PARTNER_VISITOR_COOKIE = "partner_visitor";
 export const PARTNER_ATTRIBUTION_DAYS = 30;
-export const DEFAULT_FIXED_COMMISSION_FEN = 1000;
+export const DEFAULT_FIXED_COMMISSION_FEN = 500;
 export const DEFAULT_COMMISSION_RATE_BASIS_POINTS = 1000;
 export const MAX_COMMISSION_RATE_BASIS_POINTS = 10_000;
 export const WITHDRAWAL_MATURITY_MS = 7 * 24 * 60 * 60 * 1000;

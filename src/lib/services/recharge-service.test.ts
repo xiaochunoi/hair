@@ -10,12 +10,12 @@ vi.mock("@/lib/services/credit-service", () => ({ grantRechargeCredits: mocks.gr
 vi.mock("@/lib/partner/affiliate", () => ({ createCommissionForPaidRecharge: mocks.createCommission }));
 vi.mock("@/lib/billing/packages", () => ({
   RECHARGE_PACKAGES: [],
-  getRechargePackage: () => ({ amountFen: 1990, generationCount: 3, imageCount: 15, creditsGranted: 60 }),
+  getRechargePackage: () => ({ amountFen: 990, generationCount: 3, imageCount: 15, creditsGranted: 60 }),
   listPublicRechargePackages: vi.fn(),
   toPublicRechargePackage: vi.fn()
 }));
 vi.mock("@/lib/payment/alipay", () => ({
-  alipayAmountToFen: () => 1990,
+  alipayAmountToFen: () => 990,
   buildOutTradeNo: (id: string) => id,
   createAlipayPrecreatePayment: vi.fn(),
   getAlipayProvider: () => "alipay_f2f",
@@ -34,7 +34,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("recharge commission payment transitions", () => {
   function transaction(status: string) {
-    const order = { id: "order", userId: "customer", status, provider: "alipay_f2f", packageId: "single_generation", amountFen: 1990, generationCount: 3, imageCount: 15, creditsGranted: 60 };
+    const order = { id: "order", userId: "customer", status, provider: "alipay_f2f", packageId: "single_generation", amountFen: 990, generationCount: 3, imageCount: 15, creditsGranted: 60 };
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
       rechargeOrder: {
@@ -49,7 +49,7 @@ describe("recharge commission payment transitions", () => {
   it.each(["alipay", "mock"])("does not grant credits or retroactive commissions for paid %s orders", async (provider) => {
     const tx = transaction("paid");
     if (provider === "alipay") {
-      await completeAlipayRechargePayment({ outTradeNo: "order", totalAmount: "19.90", tradeStatus: "TRADE_SUCCESS", rawCallback: {}, source: "notify" });
+      await completeAlipayRechargePayment({ outTradeNo: "order", totalAmount: "9.90", tradeStatus: "TRADE_SUCCESS", rawCallback: {}, source: "notify" });
     } else {
       await mockPayRechargeOrder("customer", "order");
     }
@@ -63,7 +63,7 @@ describe("recharge commission payment transitions", () => {
   it.each(["alipay", "mock"])("creates a commission on the first %s payment", async (provider) => {
     transaction("created");
     if (provider === "alipay") {
-      await completeAlipayRechargePayment({ outTradeNo: "order", totalAmount: "19.90", tradeStatus: "TRADE_SUCCESS", rawCallback: {}, source: "notify" });
+      await completeAlipayRechargePayment({ outTradeNo: "order", totalAmount: "9.90", tradeStatus: "TRADE_SUCCESS", rawCallback: {}, source: "notify" });
     } else {
       await mockPayRechargeOrder("customer", "order");
     }

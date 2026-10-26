@@ -86,15 +86,15 @@ describe("partner attribution renewal", () => {
 });
 
 describe("partner affiliate rules", () => {
-  it("defaults and validates a fixed ¥10 commission rule", () => {
+  it("defaults and validates a fixed ¥5 commission rule", () => {
     const rule = validateCommissionRule({ commissionMode: "fixed" });
-    expect(rule.fixedCommissionFen).toBe(1000);
-    expect(calculateCommissionAmountFen(1990, rule.commissionMode, rule.fixedCommissionFen, rule.commissionRateBasisPts)).toBe(1000);
+    expect(rule.fixedCommissionFen).toBe(500);
+    expect(calculateCommissionAmountFen(990, rule.commissionMode, rule.fixedCommissionFen, rule.commissionRateBasisPts)).toBe(500);
   });
 
   it("calculates percentage commissions in integer fen", () => {
     const rule = validateCommissionRule({ commissionMode: "percentage", commissionRateBasisPts: 1250 });
-    expect(calculateCommissionAmountFen(1990, rule.commissionMode, rule.fixedCommissionFen, rule.commissionRateBasisPts)).toBe(249);
+    expect(calculateCommissionAmountFen(990, rule.commissionMode, rule.fixedCommissionFen, rule.commissionRateBasisPts)).toBe(124);
   });
 
   it("rejects external or unsafe landing paths", () => {

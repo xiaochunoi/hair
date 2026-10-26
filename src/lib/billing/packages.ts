@@ -1,6 +1,6 @@
 export const CREDITS_PER_GENERATION = 20;
 export const PACKAGE_IMAGE_COUNT = 5;
-export const SINGLE_GENERATION_PACKAGE_AMOUNT_FEN = 1990;
+export const SINGLE_GENERATION_PACKAGE_AMOUNT_FEN = 990;
 export const SINGLE_GENERATION_PACKAGE_GENERATION_COUNT = 3;
 export const SINGLE_GENERATION_PACKAGE_IMAGE_COUNT = PACKAGE_IMAGE_COUNT * SINGLE_GENERATION_PACKAGE_GENERATION_COUNT;
 export const REFERRAL_REGISTRATIONS_PER_REWARD = 10;
@@ -20,7 +20,7 @@ export const RECHARGE_PACKAGES = [
   {
     id: "single_generation",
     name: "三次生成套餐",
-    displayPrice: "￥19.9",
+    displayPrice: "￥9.9",
     displayTitle: "三次生成",
     displaySubtitle: `可生成 ${SINGLE_GENERATION_PACKAGE_IMAGE_COUNT} 张图片`,
     amountFen: SINGLE_GENERATION_PACKAGE_AMOUNT_FEN,

@@ -13,7 +13,7 @@ describe("recharge packages", () => {
     expect(REFERRAL_REGISTRATIONS_PER_REWARD).toBe(10);
   });
 
-  it("grants three complete generations for the 19.9 yuan package", () => {
+  it("grants three complete generations for the 9.9 yuan package", () => {
     const pkg = getRechargePackage("single_generation");
 
     expect(pkg).toMatchObject({
@@ -22,7 +22,7 @@ describe("recharge packages", () => {
       imageCount: SINGLE_GENERATION_PACKAGE_IMAGE_COUNT,
       creditsGranted: SINGLE_GENERATION_PACKAGE_GENERATION_COUNT * CREDITS_PER_GENERATION
     });
-    expect(pkg?.amountFen).toBe(1990);
+    expect(pkg?.amountFen).toBe(990);
     expect(pkg?.generationCount).toBe(3);
     expect(pkg?.imageCount).toBe(15);
     expect(pkg?.creditsGranted).toBe(60);

@@ -50,7 +50,7 @@ export default function PartnerAdminPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [metric, setMetric] = useState<"gmv" | "commission">("gmv");
-  const [form, setForm] = useState(() => ({ name: "", platform: "", contactInfo: "", accountEmail: "", commissionMode: "fixed" as "fixed" | "percentage", fixedAmountYuan: "10", percentage: "10", startsAt: dateTimeLocal(new Date()), endsAt: dateTimeLocal(addDays(new Date(), 30)), isLongTerm: false }));
+  const [form, setForm] = useState(() => ({ name: "", platform: "", contactInfo: "", accountEmail: "", commissionMode: "fixed" as "fixed" | "percentage", fixedAmountYuan: "5", percentage: "10", startsAt: dateTimeLocal(new Date()), endsAt: dateTimeLocal(addDays(new Date(), 30)), isLongTerm: false }));
   const [creating, setCreating] = useState(false);
   const [accountValidation, setAccountValidation] = useState<PartnerAccountValidation>({ state: "idle", message: "请输入主播已注册的网站邮箱后进行校验。" });
   const [partnerQuery, setPartnerQuery] = useState("");
@@ -153,7 +153,7 @@ export default function PartnerAdminPage() {
       });
       const data = await response.json() as { message?: string };
       if (!response.ok) throw new Error(data.message ?? "创建主播失败");
-      setForm({ name: "", platform: "", contactInfo: "", accountEmail: "", commissionMode: "fixed", fixedAmountYuan: "10", percentage: "10", startsAt: dateTimeLocal(new Date()), endsAt: dateTimeLocal(addDays(new Date(), 30)), isLongTerm: false });
+      setForm({ name: "", platform: "", contactInfo: "", accountEmail: "", commissionMode: "fixed", fixedAmountYuan: "5", percentage: "10", startsAt: dateTimeLocal(new Date()), endsAt: dateTimeLocal(addDays(new Date(), 30)), isLongTerm: false });
       setAccountValidation({ state: "idle", message: "请输入下一位主播已注册的网站邮箱后进行校验。" });
       setMessage("主播已创建，默认推广链接已生成。");
       await reload();
@@ -186,7 +186,7 @@ export default function PartnerAdminPage() {
         <div>
           <p className="mini-badge">主播合作后台</p>
           <h1>推广、佣金与结算</h1>
-          <p>默认每笔成功充值固定佣金 ¥10。每位主播可切换为固定金额或比例分佣，但任一时刻只启用一种；历史订单按成交时的规则快照保留。</p>
+          <p>默认每笔成功充值固定佣金 ¥5。每位主播可切换为固定金额或比例分佣，但任一时刻只启用一种；历史订单按成交时的规则快照保留。</p>
         </div>
         <div className="admin-hero-actions"><span>当前账号：{currentUser?.email}</span><AdminExportButton /><Link className="btn btn-secondary" href="/admin/partner-settlements">提现申请管理</Link><Link className="btn btn-secondary" href="/admin">用户次数管理</Link><Link className="btn btn-secondary" href="/upload">返回生成台</Link></div>
       </section>
