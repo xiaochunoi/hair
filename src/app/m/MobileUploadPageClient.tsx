@@ -287,7 +287,7 @@ export default function MobileUploadPageClient() {
             <span>记忆库</span>
             <h2>已生成报告</h2>
           </div>
-          {user ? <button className={styles.textButton} type="button" disabled={memoryLoading} onClick={loadMemoryJobs}>{memoryLoading ? "刷新中" : "刷新"}</button> : null}
+          {user ? <button className={styles.textButton} type="button" disabled={memoryLoading} onClick={() => void loadMemoryJobs()}>{memoryLoading ? "刷新中" : "刷新"}</button> : null}
         </div>
 
         {!user ? (

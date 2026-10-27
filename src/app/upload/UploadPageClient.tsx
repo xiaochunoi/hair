@@ -328,7 +328,7 @@ export default function UploadPageClient({ homeHref = "/", returnPath = "/upload
             <h3>生成记录记忆库</h3>
             <p>这里保存当前账号 24 小时内可预览和下载的生成图片；如果部分图片失败，可点击失败图片的“重试”继续生成。</p>
           </div>
-          {user ? <button className="btn btn-ghost" type="button" disabled={memoryLoading} onClick={loadMemoryJobs}>{memoryLoading ? "刷新中..." : "刷新记忆库"}</button> : null}
+          {user ? <button className="btn btn-ghost" type="button" disabled={memoryLoading} onClick={() => void loadMemoryJobs()}>{memoryLoading ? "刷新中..." : "刷新记忆库"}</button> : null}
         </div>
 
         <div className="retention-notice memory-retention">

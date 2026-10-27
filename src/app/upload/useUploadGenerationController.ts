@@ -89,6 +89,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   const photoRequirementMessage = !isJobLocked && files.length !== maxPhotos ? "必须上传两张照片：大头照和全身照各一张，上传完整后才能生成。" : "";
   const canStartNewGeneration = files.length === maxPhotos && !loading && !isClientDriving && authLoaded && !isJobLocked;
   const generatedTasks = sortedTasks.filter((task) => task.outputUrl && !task.outputExpired);
+  const hasExpiringAssets = sortedTasks.some((task) => task.assetExpiresAt)
+    || memoryJobs.some((memoryJob) => memoryJob.tasks.some((task) => task.assetExpiresAt));
   const activeTask = sortedTasks[activeReportIndex];
   const activeTaskExpiryLabel = getTaskExpiryLabel(activeTask, now);
   const progressTitle = getProgressTitle(activeJob, generationState);
@@ -137,9 +139,10 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
   }, []);
 
   useEffect(() => {
+    if (!hasExpiringAssets) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [hasExpiringAssets]);
 
   useEffect(() => {
     void loadCurrentUser();
@@ -153,19 +156,15 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
       if (refreshing || document.visibilityState !== "visible") return;
       refreshing = true;
       try {
-        await Promise.all([loadCurrentJob(), loadMemoryJobs()]);
+        await Promise.all([loadCurrentJob(), loadMemoryJobs({ silent: true })]);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "同步生成结果失败，请刷新重试。");
       } finally {
         refreshing = false;
       }
     };
-    const timer = window.setInterval(() => void refreshFromServer(), 5000);
     document.addEventListener("visibilitychange", refreshFromServer);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshFromServer);
-    };
+    return () => document.removeEventListener("visibilitychange", refreshFromServer);
   }, [user?.id]);
 
   useEffect(() => {
@@ -248,8 +247,8 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     }
   }
 
-  async function loadMemoryJobs() {
-    setMemoryLoading(true);
+  async function loadMemoryJobs({ silent = false }: { silent?: boolean } = {}) {
+    if (!silent) setMemoryLoading(true);
     setMemoryError("");
     try {
       const response = await fetch("/api/jobs/history", { cache: "no-store" });
@@ -259,7 +258,7 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     } catch (error) {
       setMemoryError(error instanceof Error ? error.message : "读取记忆库失败");
     } finally {
-      setMemoryLoading(false);
+      if (!silent) setMemoryLoading(false);
     }
   }
 
