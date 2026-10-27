@@ -31,6 +31,8 @@ type UseUploadGenerationControllerOptions = {
   returnPath?: string;
 };
 
+const stylingGenderStorageKey = "styling-gender";
+
 export function useUploadGenerationController({ homeHref = "/", returnPath = "/upload" }: UseUploadGenerationControllerOptions = {}) {
   const router = useRouter();
   const loginHref = `/login?next=${encodeURIComponent(returnPath)}`;
@@ -124,6 +126,15 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     }
     setRechargeRequired(false);
   }
+
+  useEffect(() => {
+    try {
+      const savedGender = window.localStorage.getItem(stylingGenderStorageKey);
+      if (savedGender === "female" || savedGender === "male") setSelectedGender(savedGender);
+    } catch {
+      // Keep the male default when browser storage is unavailable.
+    }
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -263,13 +274,14 @@ export function useUploadGenerationController({ homeHref = "/", returnPath = "/u
     setRechargeRequired(false);
   }
 
-  useEffect(() => {
-    if (activeJob) setSelectedGender(activeJob.stylingGender ?? "male");
-  }, [activeJob?.id]);
-
   function updateStylingGender(gender: StylingGender) {
     if (isJobLocked) return;
     setSelectedGender(gender);
+    try {
+      window.localStorage.setItem(stylingGenderStorageKey, gender);
+    } catch {
+      // The current selection still works when browser storage is unavailable.
+    }
   }
 
   function updatePhotoSlot(key: UploadSlotKey, selected: FileList | null) {
