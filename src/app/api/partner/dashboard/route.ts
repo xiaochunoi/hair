@@ -12,7 +12,7 @@ export async function GET() {
     const partner = await prisma.partner.findUnique({
       where: { userId: user.id },
       include: {
-        links: { orderBy: { createdAt: "desc" }, include: { _count: { select: { clicks: true } } } },
+        links: { orderBy: { createdAt: "desc" } },
         commissions: {
           orderBy: { createdAt: "desc" },
           take: 100,
